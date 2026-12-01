@@ -88,7 +88,7 @@ public class GetAppointmentsByBusinessQueryHandlerTests
         var user = new User(
             CustomerId, firstName, lastName,
             new Rezervise.Domain.ValueObjects.Email($"user-{Guid.NewGuid():N}@test.com"),
-            new Rezervise.Domain.ValueObjects.PhoneNumber($"+90555{Guid.NewGuid().ToString("N")[..8]}"),
+            new Rezervise.Domain.ValueObjects.PhoneNumber($"+90555{Random.Shared.Next(10_000_000, 99_999_999)}"),
             EnumUserRole.Customer);
         return user;
     }

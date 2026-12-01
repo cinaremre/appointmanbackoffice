@@ -101,7 +101,7 @@ public class LoginPhoneVerificationTests
         var user = new User(
             Guid.NewGuid(), "Test", "Kullanici",
             new Email($"login-{Guid.NewGuid():N}@test.com"),
-            new PhoneNumber($"+9055{Guid.NewGuid().ToString("N")[..8]}"),
+            new PhoneNumber($"+9055{Random.Shared.Next(10_000_000, 99_999_999)}"),
             role);
 
         user.SetPasswordHash(BCryptNet.HashPassword(Password));
