@@ -1,7 +1,6 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
-using Rezervise.Domain.Enums;
 using Rezervise.Domain.Interfaces;
 using MediatR;
 
@@ -70,9 +69,9 @@ namespace Rezervise.Application.Features.BusinessCategories.Queries.GetAll
 
                 foreach (var root in roots)
                 {
-                    // Kök kategorilerde CorrespondingBusinessType doldurulur;
-                    // mobil hizmet ekleme akışında "Diğer" (99) varsayılanı kullanılır.
-                    root.CorrespondingBusinessType ??= EnumBusinessType.Other;
+                    // Kök kategoriler kendi correspondingBusinessType değerini
+                    // taşır. Fallback yapılmaz: 99 yalnızca "Diğer Hizmetler"
+                    // kökünde kalmalıdır; tipi olmayan kök null döner.
 
                     // Filtre sonrası gerçek alt kategori sayısı ve sırası.
                     root.SubCategories = root.SubCategories

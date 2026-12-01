@@ -63,6 +63,22 @@ public class BusinessCategoryHierarchyTests
     }
 
     [Fact]
+    public async Task GetAll_ShouldNotFallbackMissingBusinessTypeToOther()
+    {
+        // Kök kategorinin tipi yoksa 99'a düşürülmemeli; null dönmeli.
+        var root = new BusinessCategory(Guid.NewGuid(), "Tipi Olmayan Kategori", 1);
+
+        var sut = new GetAllCategoriesQueryHandler(
+            new FakeRepository<BusinessCategory>(new[] { root }));
+
+        var result = await sut.Handle(new GetAllCategoriesQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var single = Assert.Single(result.Value);
+        Assert.Null(single.CorrespondingBusinessType);
+    }
+
+    [Fact]
     public void SeedDefinition_ShouldContainTwelveRootCategories()
     {
         var nodes = BuildSeedNodes();
