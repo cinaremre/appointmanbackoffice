@@ -21,7 +21,7 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
 
         public string? Description { get; init; }
 
-        /// <summary>"Active" veya "Suspended".</summary>
+        /// <summary>"Active", "Suspended", "Closed", "ClosureRequested" veya "PendingApproval".</summary>
         public string Status { get; init; } = string.Empty;
 
         public int CityId { get; init; }
@@ -38,6 +38,18 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
 
         /// <summary>Backoffice onayı: false ise işletme onay beklemektedir.</summary>
         public bool IsApproved { get; init; }
+
+        /// <summary>Sahibin backoffice onayı bekleyen kapatma talebi var mı.</summary>
+        public bool IsClosureRequested { get; init; }
+
+        /// <summary>Kapatma talebinin oluşturulma zamanı (UTC).</summary>
+        public DateTime? ClosureRequestedAt { get; init; }
+
+        /// <summary>Kapatma talebinde belirtilen gerekçe.</summary>
+        public string? ClosureRequestReason { get; init; }
+
+        /// <summary>İşletmenin kapatıldığı an (UTC); kapatılmamışsa null.</summary>
+        public DateTime? ClosedAt { get; init; }
 
         public decimal? Rating { get; init; }
 

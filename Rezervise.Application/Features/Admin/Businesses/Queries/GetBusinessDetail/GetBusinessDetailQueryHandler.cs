@@ -61,9 +61,12 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
                     Name = business.Name,
                     Description = business.Description,
                     // Onay bekleyen durum diğerlerinin önündedir (liste ile tutarlı).
+                    // Talep edilen kapatma da rozette görünür; işletme kapanana kadar aktiftir.
                     Status = !business.IsApproved
                         ? "PendingApproval"
-                        : business.IsActive ? "Active" : "Suspended",
+                        : business.IsActive
+                            ? business.IsClosureRequested ? "ClosureRequested" : "Active"
+                            : business.ClosedAt.HasValue ? "Closed" : "Suspended",
                     CityId = business.Address?.CityId ?? 0,
                     Address = business.Address?.GetFullAddress() ?? string.Empty,
                     PhoneNumber = business.PhoneNumber?.Value ?? string.Empty,
@@ -71,6 +74,10 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
                     OwnerId = business.OwnerId,
                     IsVerified = business.IsVerified,
                     IsApproved = business.IsApproved,
+                    IsClosureRequested = business.IsClosureRequested,
+                    ClosureRequestedAt = business.ClosureRequestedAt,
+                    ClosureRequestReason = business.ClosureRequestReason,
+                    ClosedAt = business.ClosedAt,
                     Rating = business.Rating,
                     TotalReviews = business.TotalReviews,
                     CreatedAt = business.CreatedAt,

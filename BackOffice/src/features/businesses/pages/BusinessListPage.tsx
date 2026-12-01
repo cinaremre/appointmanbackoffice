@@ -33,6 +33,8 @@ const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "", label: "Tümü" },
   { value: "Active", label: "Aktif" },
   { value: "Suspended", label: "Askıda" },
+  { value: "Closed", label: "Kapalı" },
+  { value: "ClosureRequested", label: "Kapatma Talebi" },
   { value: "PendingApproval", label: "Onay Bekleyen" },
 ];
 

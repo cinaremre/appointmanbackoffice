@@ -1,6 +1,7 @@
 using Rezervise.Application.Common.Authorization;
 using Rezervise.Application.Features.Admin.Businesses.Commands.ActivateBusinessByAdmin;
 using Rezervise.Application.Features.Admin.Businesses.Commands.ApproveBusinessByAdmin;
+using Rezervise.Application.Features.Admin.Businesses.Commands.ApproveBusinessClosureByAdmin;
 using Rezervise.Application.Features.Admin.Businesses.Commands.SuspendBusinessByAdmin;
 using Rezervise.Application.Features.Admin.Businesses.Commands.UpdateBusinessByAdmin;
 using Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessAuditTrail;
@@ -147,6 +148,29 @@ namespace Rezervise.BackOffice.Api.Controllers
             return OkEnvelope(result.Value!);
         }
 
+        /// <summary>
+        /// İşletme sahibinin bekleyen kapatma talebini onaylar; işletme kapanır
+        /// ve sahibine bilgilendirme bildirimi gönderilir. Denetim kaydı yazılır.
+        /// </summary>
+        [HttpPost("{id:guid}/approve-closure")]
+        [Authorize(Policy = AdminPermissions.BusinessApprove)]
+        public async Task<IActionResult> ApproveClosure(Guid id, [FromBody] ApproveBusinessClosureByAdminRequest? body, CancellationToken cancellationToken)
+        {
+            var command = new ApproveBusinessClosureByAdminCommand
+            {
+                BusinessId = id,
+                Reason = body?.Reason
+            };
+
+            var result = await _mediator.Send(command, cancellationToken);
+
+            var failure = AdminFailureResult.FailureOrNull(result);
+            if (failure is not null)
+                return failure;
+
+            return OkEnvelope(result.Value!);
+        }
+
         /// <summary>İşletme üzerindeki yönetici işlemlerinin denetim kaydı.</summary>
         [HttpGet("{id:guid}/audit")]
         [Authorize(Policy = AdminPermissions.AuditRead)]
@@ -195,6 +219,12 @@ namespace Rezervise.BackOffice.Api.Controllers
 
         /// <summary>Approve gövdesi: Reason opsiyoneldir (denetim kaydına yazılır).</summary>
         public sealed class ApproveBusinessByAdminRequest
+        {
+            public string? Reason { get; init; }
+        }
+
+        /// <summary>ApproveClosure gövdesi: Reason opsiyoneldir.</summary>
+        public sealed class ApproveBusinessClosureByAdminRequest
         {
             public string? Reason { get; init; }
         }

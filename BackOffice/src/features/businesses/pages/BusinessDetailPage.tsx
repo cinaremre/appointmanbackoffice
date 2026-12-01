@@ -51,9 +51,11 @@ const ACTIVATE_IMPACT =
   "Bu işletmeyi aktifleştirmek işletmenin yeni rezervasyonlarda tekrar görünür olmasını sağlar. Mevcut randevular ve işletme politikası etkilenmez.";
 const APPROVE_IMPACT =
   "Bu işletmeyi onaylamak arama sonuçlarında görünür olmasını ve randevu almasını sağlar. İşletme sahibine \"İşletmeniz onaylanmıştır, Rezervise dünyasına hoşgeldiniz!\" bildirimi gönderilir.";
+const APPROVE_CLOSURE_IMPACT =
+  "Bu işlem, işletme sahibinin kapatma talebini onaylar ve işletmeyi kapatır. İşletme yeni rezervasyon alamaz; sahibine bilgilendirme bildirimi gönderilir.";
 
 type DetailTab = "general" | "audit";
-type PendingStatusAction = "suspend" | "activate" | "approve";
+type PendingStatusAction = "suspend" | "activate" | "approve" | "approveClosure";
 type Feedback = { severity: "success" | "error"; message: string } | null;
 
 function formatDateTime(value: string): string {
@@ -145,6 +147,25 @@ export function BusinessDetailPage() {
     },
   });
 
+  // Kapatma talebi onayı: işletme kapanır, sahibine bilgilendirme bildirimi gider.
+  const approveClosureMutation = useMutation({
+    mutationFn: (reason: string) => postItem(`/businesses/${id}/approve-closure`, { reason }),
+    onSuccess: () => {
+      setFeedback({
+        severity: "success",
+        message: "Kapatma talebi onaylandı; işletme kapatıldı.",
+      });
+      setPendingAction(null);
+      void queryClient.invalidateQueries({ queryKey: ["businesses"] });
+    },
+    onError: (error: unknown) => {
+      setFeedback({
+        severity: "error",
+        message: toErrorMessage(error, "Kapatma talebi onaylanamadı."),
+      });
+    },
+  });
+
   const { control, handleSubmit, reset } = useForm<BusinessEditForm>({
     resolver: zodResolver(editSchema),
     defaultValues: { name: "", description: "" },
@@ -167,22 +188,34 @@ export function BusinessDetailPage() {
       ? suspendMutation
       : pendingAction === "approve"
         ? approveMutation
-        : activateMutation;
+        : pendingAction === "approveClosure"
+          ? approveClosureMutation
+          : activateMutation;
 
   const dialogTitle =
     pendingAction === "suspend"
       ? "İşletmeyi Askıya Al"
       : pendingAction === "approve"
         ? "İşletmeyi Onayla"
-        : "İşletmeyi Aktifleştir";
+        : pendingAction === "approveClosure"
+          ? "Kapatma Talebini Onayla"
+          : "İşletmeyi Aktifleştir";
   const dialogImpact =
     pendingAction === "suspend"
       ? SUSPEND_IMPACT
       : pendingAction === "approve"
         ? APPROVE_IMPACT
-        : ACTIVATE_IMPACT;
+        : pendingAction === "approveClosure"
+          ? APPROVE_CLOSURE_IMPACT
+          : ACTIVATE_IMPACT;
   const dialogConfirmLabel =
-    pendingAction === "suspend" ? "Askıya Al" : pendingAction === "approve" ? "Onayla" : "Aktifleştir";
+    pendingAction === "suspend"
+      ? "Askıya Al"
+      : pendingAction === "approve"
+        ? "Onayla"
+        : pendingAction === "approveClosure"
+          ? "Kapatmayı Onayla"
+          : "Aktifleştir";
 
   const onTabChange = (_event: unknown, value: string): void => {
     setTab(value as DetailTab);
@@ -214,6 +247,19 @@ export function BusinessDetailPage() {
     { label: "Kayıt Tarihi", value: formatDateTime(detail.createdAt) },
   ];
 
+  if (detail.isClosureRequested && detail.closureRequestedAt) {
+    infoFields.push({
+      label: "Kapatma Talebi",
+      value: `${formatDateTime(detail.closureRequestedAt)}${
+        detail.closureRequestReason ? ` — ${detail.closureRequestReason}` : ""
+      }`,
+    });
+  }
+
+  if (detail.closedAt) {
+    infoFields.push({ label: "Kapatılma Tarihi", value: formatDateTime(detail.closedAt) });
+  }
+
   const auditEntries = auditQuery.data?.items ?? [];
 
   return (
@@ -233,12 +279,17 @@ export function BusinessDetailPage() {
             Onayla
           </Button>
         ) : null}
+        {canApprove && detail.status === "ClosureRequested" ? (
+          <Button color="error" variant="contained" onClick={() => setPendingAction("approveClosure")}>
+            Kapatma Talebini Onayla
+          </Button>
+        ) : null}
         {canSuspend && detail.status === "Active" ? (
           <Button color="warning" variant="outlined" onClick={() => setPendingAction("suspend")}>
             Askıya Al
           </Button>
         ) : null}
-        {canSuspend && detail.status === "Suspended" ? (
+        {canSuspend && (detail.status === "Suspended" || detail.status === "Closed") ? (
           <Button color="success" variant="outlined" onClick={() => setPendingAction("activate")}>
             Aktifleştir
           </Button>

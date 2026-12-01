@@ -27,6 +27,22 @@ namespace Rezervise.Domain.Entities
 
         /// <summary>Backoffice onayının verildiği an (UTC); onaylanmamışsa null.</summary>
         public DateTime? ApprovedAt { get; private set; }
+
+        /// <summary>
+        /// Kapatma talebi: işletme sahibinin kapatma isteği backoffice onayına
+        /// düşer. Talep onaylanana kadar işletme çalışmaya devam eder.
+        /// </summary>
+        public bool IsClosureRequested { get; private set; }
+
+        /// <summary>Kapatma talebinin oluşturulduğu an (UTC).</summary>
+        public DateTime? ClosureRequestedAt { get; private set; }
+
+        /// <summary>Kapatma talebinde belirtilen gerekçe.</summary>
+        public string? ClosureRequestReason { get; private set; }
+
+        /// <summary>İşletmenin kapatıldığı an (UTC); kapatılmamışsa null.</summary>
+        public DateTime? ClosedAt { get; private set; }
+
         public decimal? Rating { get; private set; }
         public int TotalReviews { get; private set; }
         public Guid OwnerId { get; private set; }
@@ -82,6 +98,10 @@ namespace Rezervise.Domain.Entities
             IsVerified = false;
             IsApproved = false;
             ApprovedAt = null;
+            IsClosureRequested = false;
+            ClosureRequestedAt = null;
+            ClosureRequestReason = null;
+            ClosedAt = null;
             Rating = 0;
             TotalReviews = 0;
 
@@ -203,6 +223,7 @@ namespace Rezervise.Domain.Entities
                 return;
 
             IsActive = true;
+            ClosedAt = null;
             UpdatedAt = DateTime.UtcNow;
             AddDomainEvent(new BusinessActivatedEvent(Id, Name, OwnerId, BusinessType, activatedBy));
         }
@@ -213,6 +234,7 @@ namespace Rezervise.Domain.Entities
                 return;
 
             IsActive = false;
+            ClearClosureRequest();
             UpdatedAt = DateTime.UtcNow;
             AddDomainEvent(new BusinessDeactivatedEvent(Id, Name, OwnerId, BusinessType, deactivatedBy, reason));
         }
@@ -275,6 +297,7 @@ namespace Rezervise.Domain.Entities
                 return;
 
             IsActive = false;
+            ClearClosureRequest();
             UpdatedAt = DateTime.UtcNow;
             AddDomainEvent(new BusinessSuspendedEvent(Id, Name, OwnerId, BusinessType, suspendedBy, reason, suspendedUntil));
         }
@@ -285,8 +308,75 @@ namespace Rezervise.Domain.Entities
                 return;
 
             IsActive = false;
+            ClearClosureRequest();
+            ClosedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
             AddDomainEvent(new BusinessClosedEvent(Id, Name, OwnerId, BusinessType, closedBy, reason));
+        }
+
+        /// <summary>
+        /// İşletme sahibinin kapatma talebini oluşturur. İşletme onaylı ve aktif
+        /// olmalıdır; talep backoffice onayına düşer ve onaylanana kadar işletme
+        /// çalışmaya devam eder. Aynı talep tekrar gönderilirse idempotenttir.
+        /// </summary>
+        public void RequestClosure(string? requestedBy = null, string? reason = null)
+        {
+            if (!IsApproved)
+                throw new DomainException("Onaylanmamış işletme için kapatma talebi oluşturulamaz.");
+
+            if (!IsActive)
+                throw new DomainException("İşletme zaten kapalı.");
+
+            if (IsClosureRequested)
+                return;
+
+            IsClosureRequested = true;
+            ClosureRequestedAt = DateTime.UtcNow;
+            ClosureRequestReason = reason;
+            UpdatedAt = DateTime.UtcNow;
+
+            AddDomainEvent(new BusinessClosureRequestedEvent(
+                Id, Name, OwnerId, BusinessType, requestedBy, reason));
+        }
+
+        /// <summary>
+        /// Onay bekleyen kapatma talebinden vazgeçer. İşletme açık kalır;
+        /// bekleyen talep yoksa idempotenttir.
+        /// </summary>
+        public void CancelClosureRequest(string? cancelledBy = null)
+        {
+            if (!IsClosureRequested)
+                return;
+
+            ClearClosureRequest();
+            UpdatedAt = DateTime.UtcNow;
+
+            AddDomainEvent(new BusinessClosureRequestCancelledEvent(
+                Id, Name, OwnerId, BusinessType, cancelledBy));
+        }
+
+        /// <summary>
+        /// Backoffice onayı: bekleyen kapatma talebini sonuçlandırır ve işletmeyi
+        /// kapatır. Bekleyen talep yoksa hata döner.
+        /// </summary>
+        public void ApproveClosure(string? approvedBy = null, string? reason = null)
+        {
+            if (!IsClosureRequested)
+                throw new DomainException("Bekleyen kapatma talebi yok.");
+
+            ClearClosureRequest();
+            Close(approvedBy, string.IsNullOrWhiteSpace(reason) ? "Kapatma talebi onaylandı" : reason);
+        }
+
+        /// <summary>
+        /// Bekleyen kapatma talebi alanlarını temizler. İşletme kapanınca/askıya
+        /// alınınca talebin havada kalmaması için kullanılır.
+        /// </summary>
+        private void ClearClosureRequest()
+        {
+            IsClosureRequested = false;
+            ClosureRequestedAt = null;
+            ClosureRequestReason = null;
         }
 
         // ============= BLACKLIST METHODS =============

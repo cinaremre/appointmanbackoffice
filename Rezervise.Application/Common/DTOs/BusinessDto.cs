@@ -18,6 +18,19 @@ namespace Rezervise.Application.Common.DTOs
 
         /// <summary>Backoffice onayı: false ise işletme arama sonuçlarında görünmez.</summary>
         public bool IsApproved { get; set; }
+
+        /// <summary>Sahibin backoffice onayı bekleyen kapatma talebi var mı.</summary>
+        public bool IsClosureRequested { get; set; }
+
+        /// <summary>Kapatma talebinin oluşturulma zamanı (UTC).</summary>
+        public DateTime? ClosureRequestedAt { get; set; }
+
+        /// <summary>Kapatma talebinde belirtilen gerekçe.</summary>
+        public string? ClosureRequestReason { get; set; }
+
+        /// <summary>İşletmenin kapatıldığı an (UTC); kapatılmamışsa null.</summary>
+        public DateTime? ClosedAt { get; set; }
+
         public decimal? Rating { get; set; }
         public int TotalReviews { get; set; }
         public Guid OwnerId { get; set; }

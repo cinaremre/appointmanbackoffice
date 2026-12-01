@@ -9,6 +9,9 @@ const COLOR_BY_STATUS: Record<string, "success" | "warning" | "error" | "info" |
   Aktif: "success",
   Suspended: "warning",
   Askıda: "warning",
+  Closed: "default",
+  Kapalı: "default",
+  ClosureRequested: "warning",
   PendingApproval: "info",
   Archived: "default",
   Cancelled: "error",
@@ -28,6 +31,8 @@ const COLOR_BY_STATUS: Record<string, "success" | "warning" | "error" | "info" |
 /** Kullanıcıya gösterilecek Türkçe etiketler; bilinmeyen durum ham metinle döner. */
 const LABEL_BY_STATUS: Record<string, string> = {
   PendingApproval: "Onay Bekleyen",
+  ClosureRequested: "Kapatma Talebi",
+  Closed: "Kapalı",
 };
 
 export function StatusBadge({ status }: { status: string }) {

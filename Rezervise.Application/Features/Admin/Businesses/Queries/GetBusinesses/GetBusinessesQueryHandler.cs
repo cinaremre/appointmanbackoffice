@@ -40,11 +40,21 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinesses
 
                     if (string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase))
                     {
-                        predicate = predicate.AndAlso(b => b.IsApproved && b.IsActive);
+                        predicate = predicate.AndAlso(b => b.IsApproved && b.IsActive && !b.IsClosureRequested);
                     }
                     else if (string.Equals(status, "Suspended", StringComparison.OrdinalIgnoreCase))
                     {
-                        predicate = predicate.AndAlso(b => b.IsApproved && !b.IsActive);
+                        predicate = predicate.AndAlso(b => b.IsApproved && !b.IsActive && b.ClosedAt == null);
+                    }
+                    else if (string.Equals(status, "Closed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Sahibin kapatma talebi onaylanmış işletmeler.
+                        predicate = predicate.AndAlso(b => b.IsApproved && !b.IsActive && b.ClosedAt != null);
+                    }
+                    else if (string.Equals(status, "ClosureRequested", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Kapatma talebi backoffice onayı bekleyen, hâlâ çalışan işletmeler.
+                        predicate = predicate.AndAlso(b => b.IsApproved && b.IsActive && b.IsClosureRequested);
                     }
                     else if (string.Equals(status, "PendingApproval", StringComparison.OrdinalIgnoreCase))
                     {
@@ -55,7 +65,7 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinesses
                     else
                     {
                         return Result<AdminBusinessListResult>.Failure(
-                            Error.Validation("Status filtresi yalnızca Active, Suspended veya PendingApproval olabilir."));
+                            Error.Validation("Status filtresi Active, Suspended, Closed, ClosureRequested veya PendingApproval olabilir."));
                     }
                 }
 
@@ -88,10 +98,13 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinesses
                         Id = b.Id,
                         Name = b.Name,
                         // Onay bekleyen durum diğerlerinin önündedir: onaylanmamış işletme
-                        // aktif olsa bile halka açık olarak çalışmıyordur.
+                        // aktif olsa bile halka açık olarak çalışmıyordur. Kapatma talebi
+                        // de rozette görünür; işletme onaylanana kadar aktiftir.
                         Status = !b.IsApproved
                             ? "PendingApproval"
-                            : b.IsActive ? "Active" : "Suspended",
+                            : b.IsActive
+                                ? b.IsClosureRequested ? "ClosureRequested" : "Active"
+                                : b.ClosedAt.HasValue ? "Closed" : "Suspended",
                         CityId = b.Address?.CityId ?? 0,
                         OwnerId = b.OwnerId,
                         CreatedAt = b.CreatedAt,

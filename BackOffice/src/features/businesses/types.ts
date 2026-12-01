@@ -3,7 +3,12 @@
  * Alanlar backend envelope ile birebir eşleşir; frontend tahmin üretmez.
  */
 
-export type BusinessStatus = "Active" | "Suspended" | "PendingApproval";
+export type BusinessStatus =
+  | "Active"
+  | "Suspended"
+  | "Closed"
+  | "ClosureRequested"
+  | "PendingApproval";
 
 /** GET /businesses liste öğesi. */
 export interface BusinessListItem {
@@ -24,6 +29,11 @@ export interface BusinessDetail {
   description?: string | null;
   status: BusinessStatus;
   isApproved: boolean;
+  /** Sahibin backoffice onayı bekleyen kapatma talebi var mı. */
+  isClosureRequested: boolean;
+  closureRequestedAt?: string | null;
+  closureRequestReason?: string | null;
+  closedAt?: string | null;
   cityId: string;
   ownerId: string;
   employeeCount: number;

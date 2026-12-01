@@ -3,6 +3,7 @@ using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Businesses.Commands.ActivateBusiness;
+using Rezervise.Application.Features.Businesses.Commands.CancelClosureRequest;
 using Rezervise.Application.Features.Businesses.Commands.CreateBusiness;
 using Rezervise.Application.Features.Businesses.Commands.DeactivateBusiness;
 using Rezervise.Application.Features.Businesses.Commands.UpdateBusiness;
@@ -116,7 +117,8 @@ namespace Rezervise.Api.Controllers
         }
 
         /// <summary>
-        /// İşletmeyi pasif eder.
+        /// İşletme kapatma talebi oluşturur. İşletme hemen kapanmaz; talep
+        /// backoffice onayına düşer ve onaylanana kadar işletme çalışmaya devam eder.
         /// </summary>
         [HttpPost("{id}/deactivate")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
@@ -130,6 +132,30 @@ namespace Rezervise.Api.Controllers
             command.BusinessId = id;
             command.OwnerId = userId;
             command.DeactivatedBy = userId.ToString();
+            var result = await _mediator.Send(command);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Backoffice onayı bekleyen kapatma talebinden vazgeçer; işletme açık kalır.
+        /// </summary>
+        [HttpPost("{id}/cancel-closure")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> CancelClosure(Guid id, [FromBody] CancelClosureRequestCommand? command)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            command ??= new CancelClosureRequestCommand();
+            command.BusinessId = id;
+            command.OwnerId = userId;
+            command.CancelledBy = userId.ToString();
+
             var result = await _mediator.Send(command);
 
             if (result.IsSuccess)

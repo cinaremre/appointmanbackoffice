@@ -151,6 +151,22 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             builder.Property(x => x.ApprovedAt)
                 .IsRequired(false);
 
+            // Kapatma talebi: sahip talebi oluşturur, backoffice onaylayınca
+            // işletme kapanır. Talep alanları işletme kapanınca temizlenir.
+            builder.Property(x => x.IsClosureRequested)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.ClosureRequestedAt)
+                .IsRequired(false);
+
+            builder.Property(x => x.ClosureRequestReason)
+                .IsRequired(false)
+                .HasMaxLength(500);
+
+            builder.Property(x => x.ClosedAt)
+                .IsRequired(false);
+
             builder.Property(x => x.Rating)
                 .IsRequired(false)
                 .HasPrecision(3, 1);

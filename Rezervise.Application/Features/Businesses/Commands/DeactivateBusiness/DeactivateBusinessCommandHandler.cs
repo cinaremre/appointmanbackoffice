@@ -41,9 +41,10 @@ namespace Rezervise.Application.Features.Businesses.Commands.DeactivateBusiness
                 if (!business.IsActive)
                     return Result<Guid>.Failure(Error.Conflict("İşletme zaten pasif."));
 
-                // 4. Pasif et
+                // 4. Kapatma doğrudan yapılmaz: talep backoffice onayına düşer.
+                //    Talep onaylanana kadar işletme çalışmaya devam eder.
                 // Denetim kaydı da gövde değil, JWT kimliğinden yazılır.
-                business.Deactivate(_currentUser.UserId?.ToString() ?? "System", request.Reason);
+                business.RequestClosure(_currentUser.UserId?.ToString() ?? "System", request.Reason);
 
                 // 5. Kaydet
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -56,7 +57,7 @@ namespace Rezervise.Application.Features.Businesses.Commands.DeactivateBusiness
             }
             catch (Exception ex)
             {
-                return Result<Guid>.Failure(Error.Internal("İşletme pasif edilirken bir hata oluştu.", ex.Message));
+                return Result<Guid>.Failure(Error.Internal("Kapatma talebi oluşturulurken bir hata oluştu.", ex.Message));
             }
         }
     }
