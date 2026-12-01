@@ -16,5 +16,11 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
         public string? WebsiteUrl { get; set; }
         public string? LogoUrl { get; set; }
         public Guid OwnerId { get; set; }
+
+        /// <summary>
+        /// Seçilen işletme kategorisi (opsiyonel). Gönderilmezse işletme tipine
+        /// karşılık gelen kök kategori otomatik atanır.
+        /// </summary>
+        public Guid? CategoryId { get; set; }
     }
 }

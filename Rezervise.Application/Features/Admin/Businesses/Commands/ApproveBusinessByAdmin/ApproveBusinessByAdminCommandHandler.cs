@@ -60,8 +60,10 @@ namespace Rezervise.Application.Features.Admin.Businesses.Commands.ApproveBusine
                 // 4. Önceki durum denetim kaydı için yakalanır.
                 var oldValues = JsonSerializer.Serialize(new { IsApproved = false, Status = "PendingApproval" });
 
-                // 5. Entity'nin kendi onay akışı kullanılır.
+                // 5. Entity'nin kendi onay akışı kullanılır. Backoffice onayı aynı
+                //    zamanda doğrulama anlamına gelir; arama görünürlüğü buna bağlıdır.
                 business.Approve();
+                business.Verify(_currentUser.UserId.Value.ToString());
 
                 // 6. Sahibine onay bildirimi: mobil uygulamanın bildirim kutusuna düşer.
                 var notification = new Notification(

@@ -12,17 +12,20 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
     {
         private readonly IRepository<Business> _businessRepository;
         private readonly IRepository<User> _userRepository;
+        private readonly IRepository<BusinessCategory> _businessCategoryRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
 
         public CreateBusinessCommandHandler(
             IRepository<Business> businessRepository,
             IRepository<User> userRepository,
+            IRepository<BusinessCategory> businessCategoryRepository,
             IUnitOfWork unitOfWork,
             ICurrentUserService currentUser)
         {
             _businessRepository = businessRepository;
             _userRepository = userRepository;
+            _businessCategoryRepository = businessCategoryRepository;
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
         }
@@ -69,7 +72,35 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
                 if (!string.IsNullOrEmpty(request.LogoUrl))
                     business.UpdateLogo(request.LogoUrl);
 
-                // 5. Veritabanına kaydet
+                // 5. Kategori ataması: istemci gönderdiyse o, göndermediyse işletme
+                //    tipine karşılık gelen kök kategori kullanılır. Kategori arama
+                //    filtresinin çalışması için kayıt üzerinde tutulmalıdır.
+                BusinessCategory? category = null;
+
+                if (request.CategoryId.HasValue)
+                {
+                    category = await _businessCategoryRepository.GetByIdAsync(
+                        request.CategoryId.Value, cancellationToken);
+
+                    if (category is null || category.IsDeleted)
+                        return Result<Guid>.Failure(
+                            Error.NotFound("Kategori", request.CategoryId.Value.ToString()));
+                }
+                else
+                {
+                    var rootCategories = await _businessCategoryRepository.FindAsync(
+                        c => !c.IsDeleted &&
+                             c.ParentCategoryId == null &&
+                             c.CorrespondingBusinessType == request.BusinessType,
+                        cancellationToken);
+
+                    category = rootCategories.FirstOrDefault();
+                }
+
+                if (category is not null)
+                    business.SetCategory(category);
+
+                // 6. Veritabanına kaydet
                 await _businessRepository.AddAsync(business, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

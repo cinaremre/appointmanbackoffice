@@ -16,19 +16,22 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinessesBySe
         private readonly IRepository<ServiceCategory> _serviceCategoryRepository;
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<City> _cityRepository;
+        private readonly IRepository<BusinessCategory> _businessCategoryRepository;
 
         public SearchBusinessesByServiceQueryHandler(
             IRepository<Business> businessRepository,
             IRepository<Service> serviceRepository,
             IRepository<ServiceCategory> serviceCategoryRepository,
             IRepository<User> userRepository,
-            IRepository<City> cityRepository)
+            IRepository<City> cityRepository,
+            IRepository<BusinessCategory> businessCategoryRepository)
         {
             _businessRepository = businessRepository;
             _serviceRepository = serviceRepository;
             _serviceCategoryRepository = serviceCategoryRepository;
             _userRepository = userRepository;
             _cityRepository = cityRepository;
+            _businessCategoryRepository = businessCategoryRepository;
         }
 
         public async Task<Result<List<BusinessDto>>> Handle(
@@ -99,10 +102,10 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinessesBySe
                         .ToList();
                 }
 
-                // 3. İşletme filtresi — onay bekleyen işletmeler arama sonuçlarında görünmez.
+                // 3. İşletme filtresi — görünürlüğün tek kapısı backoffice onayıdır.
+                //    Onay bekleyen işletmeler arama sonuçlarında görünmez.
                 Expression<Func<Business, bool>> businessPredicate = b =>
                     b.IsActive &&
-                    b.IsVerified &&
                     b.IsApproved &&
                     !b.IsDeleted;
 
@@ -167,12 +170,32 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinessesBySe
                         ids.Contains(b.Id));
                 }
 
-                // 3.2. İşletme kategorisi
+                // 3.2. İşletme kategorisi (kök kategori + alt kategoriler + işletme tipi)
                 if (request.BusinessCategoryId.HasValue)
                 {
                     var businessCategoryId = request.BusinessCategoryId.Value;
-                    businessPredicate = businessPredicate.AndAlso(b =>
-                        b.CategoryId == businessCategoryId);
+                    var categories = await _businessCategoryRepository.FindAsync(
+                        c => !c.IsDeleted, cancellationToken);
+
+                    var (categoryIds, businessType) = BusinessCategoryResolver.Resolve(businessCategoryId, categories);
+
+                    if (categoryIds.Count == 0)
+                        return Result<List<BusinessDto>>.Failure(
+                            Error.NotFound("Kategori", businessCategoryId.ToString()));
+
+                    var resolvedIds = categoryIds;
+                    if (businessType.HasValue)
+                    {
+                        var resolvedType = businessType.Value;
+                        businessPredicate = businessPredicate.AndAlso(b =>
+                            (b.CategoryId.HasValue && resolvedIds.Contains(b.CategoryId.Value)) ||
+                            b.BusinessType == resolvedType);
+                    }
+                    else
+                    {
+                        businessPredicate = businessPredicate.AndAlso(b =>
+                            b.CategoryId.HasValue && resolvedIds.Contains(b.CategoryId.Value));
+                    }
                 }
 
                 // 3.3. Konum çözümleme: istekte gelen değer varsa o kullanılır ve ASLA ezilmez.

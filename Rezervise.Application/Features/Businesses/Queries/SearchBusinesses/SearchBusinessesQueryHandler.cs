@@ -14,34 +14,61 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
         private readonly IRepository<Business> _businessRepository;
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<City> _cityRepository;
+        private readonly IRepository<BusinessCategory> _businessCategoryRepository;
 
         public SearchBusinessesQueryHandler(
             IRepository<Business> businessRepository,
             IRepository<User> userRepository,
-            IRepository<City> cityRepository)
+            IRepository<City> cityRepository,
+            IRepository<BusinessCategory> businessCategoryRepository)
         {
             _businessRepository = businessRepository;
             _userRepository = userRepository;
             _cityRepository = cityRepository;
+            _businessCategoryRepository = businessCategoryRepository;
         }
 
         public async Task<Result<List<BusinessDto>>> Handle(SearchBusinessesQuery request, CancellationToken cancellationToken)
         {
             try
             {
-                // 1. Temel filtre: aktif, doğrulanmış, ONAYLANMIŞ, silinmemiş.
+                // 1. Temel filtre: aktif, ONAYLANMIŞ, silinmemiş.
+                //    Görünürlüğün tek kapısı backoffice onayıdır; IsVerified ayrı
+                //    bir doğrulama bayrağıdır ve aramayı engellememelidir.
                 //    Onay bekleyen işletmeler backoffice onayına kadar listelenmez.
                 Expression<Func<Business, bool>> predicate = b =>
                     b.IsActive &&
-                    b.IsVerified &&
                     b.IsApproved &&
                     !b.IsDeleted;
 
                 // 2. Kategori filtresi (opsiyonel)
+                //    İstemci kök kategori gönderebilir; alt kategoriler ve kategori
+                //    atanmamış eski kayıtlar işletme tipiyle de eşleştirilir.
                 if (request.CategoryId.HasValue)
                 {
                     var categoryId = request.CategoryId.Value;
-                    predicate = predicate.AndAlso(b => b.CategoryId == categoryId);
+                    var categories = await _businessCategoryRepository.FindAsync(
+                        c => !c.IsDeleted, cancellationToken);
+
+                    var (categoryIds, businessType) = BusinessCategoryResolver.Resolve(categoryId, categories);
+
+                    if (categoryIds.Count == 0)
+                        return Result<List<BusinessDto>>.Failure(
+                            Error.NotFound("Kategori", categoryId.ToString()));
+
+                    var resolvedIds = categoryIds;
+                    if (businessType.HasValue)
+                    {
+                        var resolvedType = businessType.Value;
+                        predicate = predicate.AndAlso(b =>
+                            (b.CategoryId.HasValue && resolvedIds.Contains(b.CategoryId.Value)) ||
+                            b.BusinessType == resolvedType);
+                    }
+                    else
+                    {
+                        predicate = predicate.AndAlso(b =>
+                            b.CategoryId.HasValue && resolvedIds.Contains(b.CategoryId.Value));
+                    }
                 }
 
                 // 3. Konum çözümleme: istekte gelen değer varsa o kullanılır ve ASLA ezilmez.

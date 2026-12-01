@@ -17,5 +17,8 @@ namespace Rezervise.Application.Features.Businesses.Commands.UpdateBusiness
         public Email Email { get; set; }
         public string? WebsiteUrl { get; set; }
         public string? LogoUrl { get; set; }
+
+        /// <summary>Seçilen işletme kategorisi (opsiyonel).</summary>
+        public Guid? CategoryId { get; set; }
     }
 }
