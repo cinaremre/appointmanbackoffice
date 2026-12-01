@@ -1,3 +1,4 @@
+using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.ValueObjects;
@@ -22,5 +23,18 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
         /// karşılık gelen kök kategori otomatik atanır.
         /// </summary>
         public Guid? CategoryId { get; set; }
+
+        /// <summary>
+        /// İşletme oluşturma sırasında tanımlanan genel çalışma saatleri (opsiyonel).
+        /// </summary>
+        public List<WorkingHourInput>? WorkingHours { get; set; }
+
+        /// <summary>
+        /// Sahibin (işletmeyi oluşturan kullanıcı) çalışma saatlerinin, işletmenin
+        /// genel çalışma saatleriyle aynı olup olmayacağı. null/true = işletme
+        /// saatleri sahibin çalışma saati olarak da kaydedilir; false = sahip için
+        /// çalışma saati oluşturulmaz.
+        /// </summary>
+        public bool? OwnerWorksWithBusinessHours { get; set; }
     }
 }

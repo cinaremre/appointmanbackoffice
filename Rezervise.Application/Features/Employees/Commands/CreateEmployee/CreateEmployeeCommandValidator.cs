@@ -50,6 +50,21 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
             RuleFor(x => x.DisplayOrder)
                 .GreaterThanOrEqualTo(0)
                 .WithMessage("Sıralama numarası negatif olamaz.");
+
+            // Hesap oluşturma kuralları
+            RuleFor(x => x.AccountEmail)
+                .NotEmpty()
+                .WithMessage("Hesap oluşturulacaksa kullanıcı adı (e-posta) zorunludur.")
+                .EmailAddress()
+                .WithMessage("Geçersiz kullanıcı adı (e-posta) formatı.")
+                .When(x => x.CreateAccount);
+
+            RuleFor(x => x.Password)
+                .NotEmpty()
+                .WithMessage("Hesap oluşturulacaksa şifre zorunludur.")
+                .MinimumLength(6)
+                .WithMessage("Şifre en az 6 karakter olmalıdır.")
+                .When(x => x.CreateAccount);
         }
     }
 }

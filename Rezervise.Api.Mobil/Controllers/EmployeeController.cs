@@ -6,10 +6,13 @@ using Rezervise.Application.Features.Employees.Commands.ActivateEmployee;
 using Rezervise.Application.Features.Employees.Commands.ApproveTimeOff;
 using Rezervise.Application.Features.Employees.Commands.CreateEmployee;
 using Rezervise.Application.Features.Employees.Commands.DeactivateEmployee;
+using Rezervise.Application.Features.Employees.Commands.LinkEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.RejectTimeOff;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployee;
+using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeById;
+using Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeesByBusiness;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -260,7 +263,85 @@ namespace Rezervise.Api.Controllers
             return NotFound(result);
         }
 
+        /// <summary>
+        /// Çalışanın kendi çalışma saatlerini getirir. Yönetici tüm çalışanların,
+        /// normal çalışan yalnızca kendi çalışma saatlerini görüntüleyebilir.
+        /// </summary>
+        [HttpGet("{id}/working-hours")]
+        [ProducesResponseType(typeof(Result<List<EmployeeWorkingHourDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<EmployeeWorkingHourDto>>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetWorkingHours(Guid id)
+        {
+            var query = new GetEmployeeWorkingHoursQuery { EmployeeId = id };
+            var result = await _mediator.Send(query);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return NotFound(result);
+        }
+
+        /// <summary>
+        /// Çalışanın çalışma saatlerini topluca günceller (yalnızca işletme yöneticisi).
+        /// </summary>
+        [HttpPut("{id}/working-hours")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> UpdateWorkingHours(Guid id, [FromBody] List<EmployeeWorkingHourInput> workingHours)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var command = new UpdateEmployeeWorkingHoursCommand
+            {
+                EmployeeId = id,
+                OwnerId = userId,
+                WorkingHours = workingHours ?? new List<EmployeeWorkingHourInput>()
+            };
+
+            var result = await _mediator.Send(command);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Hesabı olmayan çalışana sonradan kullanıcı hesabı (kullanıcı adı + şifre) ekler.
+        /// </summary>
+        [HttpPost("{id}/account")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> LinkAccount(Guid id, [FromBody] LinkEmployeeAccountRequest body)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var command = new LinkEmployeeAccountCommand
+            {
+                EmployeeId = id,
+                OwnerId = userId,
+                Email = body?.Email ?? string.Empty,
+                Password = body?.Password ?? string.Empty
+            };
+
+            var result = await _mediator.Send(command);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return BadRequest(result);
+        }
+
         // ===== HELPER =====
+
+        /// <summary>Hesap ekleme isteği gövdesi.</summary>
+        public sealed class LinkEmployeeAccountRequest
+        {
+            public string? Email { get; init; }
+            public string? Password { get; init; }
+        }
 
         /// <summary>
         /// AppointmentsController ile aynı şekilde JWT claim'lerinden istek sahibini okur.

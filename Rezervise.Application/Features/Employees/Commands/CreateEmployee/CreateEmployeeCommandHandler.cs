@@ -1,4 +1,6 @@
 using Rezervise.Application.Common.Authorization;
+using Rezervise.Application.Common.DTOs;
+using Rezervise.Application.Common.Helpers;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
@@ -13,17 +15,20 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
     {
         private readonly IRepository<Employee> _employeeRepository;
         private readonly IRepository<Business> _businessRepository;
+        private readonly IRepository<User> _userRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
 
         public CreateEmployeeCommandHandler(
             IRepository<Employee> employeeRepository,
             IRepository<Business> businessRepository,
+            IRepository<User> userRepository,
             IUnitOfWork unitOfWork,
             ICurrentUserService currentUser)
         {
             _employeeRepository = employeeRepository;
             _businessRepository = businessRepository;
+            _userRepository = userRepository;
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
         }
@@ -32,8 +37,13 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
         {
             try
             {
-                // 1. İşletme kontrolü
-                var business = await _businessRepository.GetByIdAsync(request.BusinessId, cancellationToken);
+                // 1. İşletme kontrolü (çalışma saatleri kopyalama için yüklenir).
+                var businesses = await _businessRepository.FindWithIncludesAsync(
+                    b => b.Id == request.BusinessId && !b.IsDeleted,
+                    new[] { nameof(Business.WorkingHours) },
+                    cancellationToken);
+
+                var business = businesses.FirstOrDefault();
                 if (business is null)
                     return Result<Guid>.Failure(Error.NotFound("İşletme", request.BusinessId.ToString()));
 
@@ -72,14 +82,44 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
                     employee.SetProfilePicture(request.ProfilePictureUrl);
 
                 if (!string.IsNullOrEmpty(request.Email))
-                {
-                    var email = new Email(request.Email);
-                    employee.SetEmail(email);
-                }
+                    employee.SetEmail(new Email(request.Email));
 
                 employee.SetDisplayOrder(request.DisplayOrder);
 
-                // 6. Kaydet
+                // 6. İsteğe bağlı kullanıcı hesabı ("Hesap Oluştur").
+                if (request.CreateAccount)
+                {
+                    var accountResult = await EmployeeAccountHelper.CreateAccountAsync(
+                        _userRepository,
+                        request.FirstName,
+                        request.LastName,
+                        request.AccountEmail!,
+                        request.PhoneNumber,
+                        request.Password!,
+                        cancellationToken);
+
+                    if (accountResult.IsFailure)
+                        return Result<Guid>.Failure(accountResult.Error!);
+
+                    employee.LinkToUser(accountResult.Value!);
+                }
+
+                // 7. Çalışma saatleri: verilen veri yoksa işletme saatleri kopyalanır.
+                var workingHourInputs = request.WorkingHours;
+                var useProvidedHours = workingHourInputs is { Count: > 0 };
+
+                if (useProvidedHours)
+                {
+                    foreach (var input in workingHourInputs!)
+                        AddEmployeeWorkingHour(employee, input.DayOfWeek, input.StartTime, input.EndTime, input.IsClosed, input.BreakStartTime, input.BreakEndTime);
+                }
+                else
+                {
+                    foreach (var businessHour in business.WorkingHours)
+                        AddEmployeeWorkingHour(employee, businessHour.DayOfWeek, businessHour.StartTime, businessHour.EndTime, businessHour.IsClosed, null, null);
+                }
+
+                // 8. Kaydet
                 await _employeeRepository.AddAsync(employee, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -93,6 +133,24 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
             {
                 return Result<Guid>.Failure(Error.Internal("Çalışan oluşturulurken bir hata oluştu.", ex.Message));
             }
+        }
+
+        private static void AddEmployeeWorkingHour(
+            Employee employee,
+            DayOfWeek day,
+            TimeSpan start,
+            TimeSpan end,
+            bool isClosed,
+            TimeSpan? breakStart,
+            TimeSpan? breakEnd)
+        {
+            var workingHour = new EmployeeWorkingHour(employee.Id, day, start, end);
+            if (isClosed)
+                workingHour.Close();
+            if (breakStart.HasValue && breakEnd.HasValue)
+                workingHour.SetBreakTime(breakStart, breakEnd);
+
+            employee.AddWorkingHour(workingHour);
         }
     }
 }

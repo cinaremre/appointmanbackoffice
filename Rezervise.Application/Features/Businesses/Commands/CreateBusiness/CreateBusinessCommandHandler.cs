@@ -72,9 +72,7 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
                 if (!string.IsNullOrEmpty(request.LogoUrl))
                     business.UpdateLogo(request.LogoUrl);
 
-                // 5. Kategori ataması: istemci gönderdiyse o, göndermediyse işletme
-                //    tipine karşılık gelen kök kategori kullanılır. Kategori arama
-                //    filtresinin çalışması için kayıt üzerinde tutulmalıdır.
+                // 5. Kategori ataması
                 BusinessCategory? category = null;
 
                 if (request.CategoryId.HasValue)
@@ -100,7 +98,58 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
                 if (category is not null)
                     business.SetCategory(category);
 
-                // 6. Veritabanına kaydet
+                // 6. İşletme genel çalışma saatleri (opsiyonel).
+                if (request.WorkingHours is { Count: > 0 })
+                {
+                    foreach (var input in request.WorkingHours)
+                    {
+                        var workingHour = new WorkingHour(
+                            input.DayOfWeek, input.StartTime, input.EndTime, business.Id);
+
+                        if (input.IsClosed)
+                            workingHour.Close();
+
+                        business.AddWorkingHour(workingHour);
+                    }
+                }
+
+                // 7. Sahibi otomatik olarak çalışan listesine ekle (randevu vermesi
+                //    zorunlu değildir; çalışma saati yalnızca istenirse kopyalanır).
+                var ownerEmployee = new Employee(
+                    user.FirstName,
+                    user.LastName,
+                    user.PhoneNumber,
+                    business.Id);
+
+                ownerEmployee.SetTitle("İşletme Sahibi");
+                ownerEmployee.LinkToUser(user);
+                business.AddEmployee(ownerEmployee);
+
+                //    Varsayılan: işletme çalışma saatleri sahibin çalışma saati olur.
+                //    flag false ise sahip için çalışma saati oluşturulmaz ve sahip
+                //    randevu vermez (IsAvailableForBooking=false).
+                if (request.OwnerWorksWithBusinessHours != false && business.WorkingHours.Count > 0)
+                {
+                    foreach (var businessHour in business.WorkingHours)
+                    {
+                        var ownerHour = new EmployeeWorkingHour(
+                            ownerEmployee.Id,
+                            businessHour.DayOfWeek,
+                            businessHour.StartTime,
+                            businessHour.EndTime);
+
+                        if (businessHour.IsClosed)
+                            ownerHour.Close();
+
+                        ownerEmployee.AddWorkingHour(ownerHour);
+                    }
+                }
+                else
+                {
+                    ownerEmployee.MakeUnavailableForBooking();
+                }
+
+                // 8. Kaydet
                 await _businessRepository.AddAsync(business, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
