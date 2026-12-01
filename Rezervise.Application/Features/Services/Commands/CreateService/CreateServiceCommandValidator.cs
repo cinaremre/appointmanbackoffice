@@ -16,7 +16,8 @@ namespace Rezervise.Application.Features.Services.Commands.CreateService
 
             RuleFor(x => x.Price)
                 .GreaterThan(0)
-                .WithMessage("Fiyat 0'dan büyük olmalıdır.");
+                .WithMessage("Fiyat 0'dan büyük olmalıdır.")
+                .When(x => x.Price.HasValue);
 
             RuleFor(x => x.Currency)
                 .NotEmpty()

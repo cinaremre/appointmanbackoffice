@@ -11,7 +11,7 @@ namespace Rezervise.Domain.Events.Service
             Guid serviceId,
             Guid businessId,
             string serviceName,
-            Money price,
+            Money? price,
             int durationInMinutes,
             Guid serviceCategoryId,
             string? deactivatedBy = null,

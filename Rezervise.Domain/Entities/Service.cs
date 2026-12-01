@@ -10,7 +10,26 @@ namespace Rezervise.Domain.Entities
     {
         public string Name { get; private set; }
         public string? Description { get; private set; }
-        public Money? Price { get; private set; }
+
+        /// <summary>
+        /// Fiyatın veritabanındaki tutar sütunu. Fiyat opsiyoneldir; hizmet
+        /// fiyat girilmeden tanımlanabilir, bu durumda null'dır.
+        /// </summary>
+        public decimal? PriceAmount { get; private set; }
+
+        /// <summary>Fiyatın para birimi sütunu (Price ile birlikte null olur).</summary>
+        public string? PriceCurrency { get; private set; }
+
+        /// <summary>
+        /// Hizmetin fiyatı; fiyat girilmemişse null döner. EF'e iki nullable
+        /// sütun (Price/Currency) olarak map edilir, Money? owned type'ı
+        /// değer tipleri nedeniyle opsiyonel olamadığı için ayrıştırıldı.
+        /// </summary>
+        public Money? Price
+            => PriceAmount.HasValue
+                ? new Money(PriceAmount.Value, PriceCurrency ?? "TRY")
+                : null;
+
         public int DurationInMinutes { get; private set; }
         public bool IsActive { get; private set; }
         public Guid BusinessId { get; private set; }
@@ -28,12 +47,12 @@ namespace Rezervise.Domain.Entities
 
         private Service() { }
 
-        public Service(string name, Money price, int durationInMinutes,
+        public Service(string name, Money? price, int durationInMinutes,
               Guid serviceCategoryId, Guid businessId)
     : this(Guid.NewGuid(), name, price, durationInMinutes, serviceCategoryId, businessId)
         {
         }
-        public Service(Guid id, string name, Money price, int durationInMinutes,
+        public Service(Guid id, string name, Money? price, int durationInMinutes,
               Guid serviceCategoryId, Guid businessId)
     : base(id)
         {
@@ -44,7 +63,9 @@ namespace Rezervise.Domain.Entities
                 throw new ArgumentException("Kategori ID boş olamaz.", nameof(serviceCategoryId));
 
             SetName(name);
-            Price = price ?? throw new ArgumentNullException(nameof(price));
+
+            // Fiyat opsiyoneldir: hizmet fiyat girilmeden de tanımlanabilir.
+            SetPrice(price);
             SetDuration(durationInMinutes);
             ServiceCategoryId = serviceCategoryId;
             BusinessId = businessId;
@@ -118,10 +139,10 @@ namespace Rezervise.Domain.Entities
                 throw new ArgumentNullException(nameof(newPrice));
 
             var oldPrice = Price;
-            Price = newPrice;
+            SetPrice(newPrice);
             UpdatedAt = DateTime.UtcNow;
 
-            if (oldPrice != newPrice)
+            if (!Equals(oldPrice, newPrice))
             {
                 var updatedEvent = new ServiceUpdatedEvent(
                     Id, BusinessId, Name, Price, DurationInMinutes, ServiceCategoryId);
@@ -174,7 +195,7 @@ namespace Rezervise.Domain.Entities
             AddDomainEvent(new ServiceDeactivatedEvent(Id, BusinessId, Name, Price, DurationInMinutes, ServiceCategoryId, deactivatedBy, reason));
         }
 
-        public void UpdateService(string name, string? description, Money price,
+        public void UpdateService(string name, string? description, Money? price,
                                  int durationInMinutes, ServiceCategory serviceCategory,
                                  string? updatedBy = null)
         {
@@ -192,7 +213,7 @@ namespace Rezervise.Domain.Entities
 
             SetName(name);
             SetDescription(description);
-            Price = price ?? throw new ArgumentNullException(nameof(price));
+            SetPrice(price);
             SetDuration(durationInMinutes);
             ServiceCategory = serviceCategory;
             ServiceCategoryId = serviceCategory.Id;
@@ -205,7 +226,7 @@ namespace Rezervise.Domain.Entities
                 updatedEvent.AddChange("Name", oldName, name);
             if (oldDescription != description)
                 updatedEvent.AddChange("Description", oldDescription ?? string.Empty, description ?? string.Empty);
-            if (oldPrice != price)
+            if (!Equals(oldPrice, price))
                 updatedEvent.AddChange("Price", oldPrice, price);
             if (oldDuration != durationInMinutes)
                 updatedEvent.AddChange("DurationInMinutes", oldDuration, durationInMinutes);
@@ -264,6 +285,16 @@ namespace Rezervise.Domain.Entities
                 .Select(es => es.Employee)
                 .ToList()
                 .AsReadOnly();
+        }
+
+        /// <summary>
+        /// Fiyatı iki sütuna ayrıştırır. null fiyat her iki sütunu da temizler;
+        /// böylece "fiyat girilmemiş" durumu veritabanında null olarak saklanır.
+        /// </summary>
+        private void SetPrice(Money? price)
+        {
+            PriceAmount = price?.Amount;
+            PriceCurrency = price?.Currency;
         }
     }
 }

@@ -20,19 +20,17 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired(false)
                 .HasMaxLength(500);
 
-            builder.OwnsOne(x => x.Price, price =>
-            {
-                price.Property(p => p.Amount)
-                    .HasColumnName("Price")
-                    .IsRequired()
-                    .HasPrecision(18, 2);
+            // Fiyat opsiyoneldir: hizmet fiyat girilmeden tanımlanabilir.
+            // EF'te Price/Currency iki nullable sütun olarak saklanır.
+            builder.Ignore(x => x.Price);
 
-                price.Property(p => p.Currency)
-                    .HasColumnName("Currency")
-                    .IsRequired()
-                    .HasMaxLength(3)
-                    .HasDefaultValue("TRY");
-            });
+            builder.Property(x => x.PriceAmount)
+                .HasColumnName("Price")
+                .HasPrecision(18, 2);
+
+            builder.Property(x => x.PriceCurrency)
+                .HasColumnName("Currency")
+                .HasMaxLength(3);
 
             builder.Property(x => x.DurationInMinutes)
                 .IsRequired();

@@ -74,8 +74,11 @@ namespace Rezervise.Application.Features.Services.Commands.UpdateService
                 if (existingServices.Any())
                     return Result<Guid>.Failure(Error.Conflict("Bu isimde bir hizmet zaten mevcut."));
 
-                // 8. Güncelle
-                var money = new Money(request.Price, request.Currency);
+                // 8. Güncelle. Fiyat opsiyoneldir; verilmediyse hizmet fiyatsız kalır.
+                var money = request.Price.HasValue
+                    ? new Money(request.Price.Value, request.Currency)
+                    : null;
+
                 service.UpdateService(
                     request.Name,
                     request.Description,

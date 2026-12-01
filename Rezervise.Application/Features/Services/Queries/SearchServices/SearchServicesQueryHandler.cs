@@ -63,6 +63,9 @@ namespace Rezervise.Application.Features.Services.Queries.SearchServices
                     },
                     cancellationToken);
 
+                // Kasa/satış akışında fiyatı olmayan hizmetler seçilemez.
+                services = services.Where(s => s.Price is not null).ToList();
+
                 var pagedServices = services
                     .OrderBy(s => s.Name)
                     .Skip((request.PageNumber - 1) * request.PageSize)

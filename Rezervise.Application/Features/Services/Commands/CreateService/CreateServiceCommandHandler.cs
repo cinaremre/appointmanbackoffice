@@ -65,8 +65,11 @@ namespace Rezervise.Application.Features.Services.Commands.CreateService
                 if (existingServices.Any())
                     return Result<Guid>.Failure(Error.Conflict("Bu isimde bir hizmet zaten mevcut."));
 
-                // 6. Hizmet oluştur
-                var money = new Money(request.Price, request.Currency);
+                // 6. Hizmet oluştur. Fiyat opsiyoneldir; verilmediyse null kalır.
+                var money = request.Price.HasValue
+                    ? new Money(request.Price.Value, request.Currency)
+                    : null;
+
                 var service = new Service(
                     request.Name,
                     money,

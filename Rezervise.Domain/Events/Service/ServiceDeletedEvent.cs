@@ -10,7 +10,7 @@ namespace Rezervise.Domain.Events.Service
             Guid serviceId,
             Guid businessId,
             string serviceName,
-            Money price,
+            Money? price,
             int durationInMinutes,
             Guid serviceCategoryId,
             string? deletedBy = null) : base(serviceId, businessId, serviceName, price, durationInMinutes, serviceCategoryId)

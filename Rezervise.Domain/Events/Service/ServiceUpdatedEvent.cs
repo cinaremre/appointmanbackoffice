@@ -14,7 +14,7 @@ namespace Rezervise.Domain.Events.Service
             Guid serviceId,
             Guid businessId,
             string serviceName,
-            Money price,
+            Money? price,
             int durationInMinutes,
             Guid serviceCategoryId,
             string? oldName = null,
@@ -29,7 +29,7 @@ namespace Rezervise.Domain.Events.Service
             Changes = new Dictionary<string, object>();
         }
 
-        public void AddChange(string key, object oldValue, object newValue)
+        public void AddChange(string key, object? oldValue, object? newValue)
         {
             Changes[key] = new { Old = oldValue, New = newValue };
         }

@@ -42,6 +42,11 @@ namespace Rezervise.Application.Features.Services.Queries.GetServicesByBusiness
                     },
                     cancellationToken);
 
+                // Kasa/satış listesinde fiyatı olmayan hizmetler gösterilmez;
+                // fiyatsız hizmetler yalnızca yönetim ekranlarında (fiyat
+                // girilebilsin diye) listelenir.
+                services = services.Where(s => s.Price is not null).ToList();
+
                 var pagedServices = services
                     .OrderBy(s => s.Name)
                     .Skip((request.PageNumber - 1) * request.PageSize)

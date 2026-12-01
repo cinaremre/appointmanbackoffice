@@ -7,7 +7,7 @@ namespace Rezervise.Domain.Events.Service
         public Guid ServiceId { get; }
         public Guid BusinessId { get; }
         public string ServiceName { get; }
-        public Money Price { get; }
+        public Money? Price { get; }
         public int DurationInMinutes { get; }
         public Guid ServiceCategoryId { get; }
 
@@ -15,7 +15,7 @@ namespace Rezervise.Domain.Events.Service
             Guid serviceId,
             Guid businessId,
             string serviceName,
-            Money price,
+            Money? price,
             int durationInMinutes,
             Guid serviceCategoryId) : base()
         {
