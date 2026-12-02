@@ -1,14 +1,20 @@
 using Rezervise.Application.Common.DTOs;
+using Rezervise.Application.Common.Diagnostics;
 using Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots;
 using Rezervise.Application.Features.Businesses.Commands.CreateBusiness;
 using Rezervise.Application.Features.Employees.Commands.CreateEmployee;
 using Rezervise.Application.Features.Employees.Commands.LinkEmployeeAccount;
+using Rezervise.Application.Features.Employees.Commands.RemoveEmployeeAccount;
+using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkingHours;
+using Rezervise.Application.Features.Employees.Queries.GetEmployeeAccount;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHours;
+using Rezervise.Application.Features.Users.Commands.Login;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.ValueObjects;
 using Rezervise.Tests.Fakes;
+using BCryptNet = BCrypt.Net.BCrypt;
 
 namespace Rezervise.Tests.Application;
 
@@ -396,5 +402,160 @@ public class EmployeeAccountAndWorkingHoursTests
         Assert.Equal(new DateTime(2026, 11, 23, 7, 0, 0, DateTimeKind.Utc), result.Value![0].StartTime);
         // Son slot 14:00 bitişinden 30 dk önce başlar: 13:30 yerel = 10:30 UTC.
         Assert.Equal(new DateTime(2026, 11, 23, 10, 30, 0, DateTimeKind.Utc), result.Value![^1].StartTime);
+    }
+
+    // ===== Çalışan hesabı görüntüleme/güncelleme/kaldırma =====
+
+    private static Employee NewLinkedEmployee(User user, Business business)
+    {
+        var employee = TestData.NewEmployee(business.Id);
+        employee.LinkToUser(user);
+        return employee;
+    }
+
+    [Fact]
+    public async Task GetEmployeeAccount_ShouldReturnLinkedStatus()
+    {
+        var business = NewBusiness();
+        var user = TestData.NewUser(Guid.NewGuid(), EnumUserRole.Employee);
+        var employee = NewLinkedEmployee(user, business);
+
+        var handler = new GetEmployeeAccountQueryHandler(
+            new FakeRepository<Employee>(new[] { employee }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<User>(new[] { user }),
+            TestCurrentUserService.For(OwnerId, "BusinessOwner"));
+
+        var result = await handler.Handle(
+            new GetEmployeeAccountQuery { EmployeeId = employee.Id }, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value!.IsLinked);
+        Assert.Equal(user.Id, result.Value.UserId);
+        Assert.Equal(EnumUserRole.Employee, result.Value.Role);
+    }
+
+    [Fact]
+    public async Task GetEmployeeAccount_ShouldReturnUnlinkedStatus()
+    {
+        var business = NewBusiness();
+        var employee = TestData.NewEmployee(business.Id);
+
+        var handler = new GetEmployeeAccountQueryHandler(
+            new FakeRepository<Employee>(new[] { employee }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<User>(),
+            TestCurrentUserService.For(OwnerId, "BusinessOwner"));
+
+        var result = await handler.Handle(
+            new GetEmployeeAccountQuery { EmployeeId = employee.Id }, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(result.Value!.IsLinked);
+        Assert.Null(result.Value.UserId);
+    }
+
+    [Fact]
+    public async Task UpdateEmployeeAccount_ShouldUpdateEmailAndPassword()
+    {
+        var business = NewBusiness();
+        var user = TestData.NewUser(Guid.NewGuid(), EnumUserRole.Employee);
+        var employee = NewLinkedEmployee(user, business);
+        var oldHash = user.PasswordHash;
+
+        var handler = new UpdateEmployeeAccountCommandHandler(
+            new FakeRepository<Employee>(new[] { employee }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<User>(new[] { user }),
+            new FakeUnitOfWork(),
+            TestCurrentUserService.For(OwnerId, "BusinessOwner"));
+
+        var result = await handler.Handle(
+            new UpdateEmployeeAccountCommand
+            {
+                EmployeeId = employee.Id,
+                OwnerId = OwnerId,
+                Email = "yeni@test.com",
+                Password = "yenisifre123"
+            },
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("yeni@test.com", user.Email);
+        Assert.NotEqual(oldHash, user.PasswordHash);
+        Assert.True(BCryptNet.Verify("yenisifre123", user.PasswordHash));
+    }
+
+    [Fact]
+    public async Task RemoveEmployeeAccount_ShouldUnlinkAndDeactivate_ButKeepEmployee()
+    {
+        var business = NewBusiness();
+        var user = TestData.NewUser(Guid.NewGuid(), EnumUserRole.Employee);
+        var employee = NewLinkedEmployee(user, business);
+
+        var employeeRepo = new FakeRepository<Employee>(new[] { employee });
+        var handler = new RemoveEmployeeAccountCommandHandler(
+            employeeRepo,
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<User>(new[] { user }),
+            new FakeUnitOfWork(),
+            TestCurrentUserService.For(OwnerId, "BusinessOwner"));
+
+        var result = await handler.Handle(
+            new RemoveEmployeeAccountCommand { EmployeeId = employee.Id, OwnerId = OwnerId },
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(employee.UserId);
+        Assert.Equal(EnumAccountStatus.Inactive, user.AccountStatus);
+        // Çalışan kaydı silinmez.
+        Assert.Contains(employee, employeeRepo.Items);
+    }
+
+    [Fact]
+    public async Task RemoveEmployeeAccount_ShouldRejectBusinessOwnerAccount()
+    {
+        var business = NewBusiness();
+        // Sahibin kendi çalışan kaydı, sahibin kullanıcısına bağlı.
+        var ownerUser = TestData.NewUser(OwnerId, EnumUserRole.BusinessOwner);
+        var employee = NewLinkedEmployee(ownerUser, business);
+
+        var handler = new RemoveEmployeeAccountCommandHandler(
+            new FakeRepository<Employee>(new[] { employee }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<User>(new[] { ownerUser }),
+            new FakeUnitOfWork(),
+            TestCurrentUserService.For(OwnerId, "BusinessOwner"));
+
+        var result = await handler.Handle(
+            new RemoveEmployeeAccountCommand { EmployeeId = employee.Id, OwnerId = OwnerId },
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("CONFLICT", result.Error!.Code);
+        Assert.NotNull(employee.UserId);
+    }
+
+    [Fact]
+    public async Task Login_ShouldRejectDeactivatedAccount()
+    {
+        var user = TestData.NewUser(Guid.NewGuid(), EnumUserRole.Employee);
+        user.SetPasswordHash(BCryptNet.HashPassword("Passw0rd!23"));
+        user.VerifyPhone();
+        user.DeactivateAccount();
+
+        var handler = new LoginCommandHandler(
+            new FakeRepository<User>(new[] { user }),
+            new FakeRepository<Business>(),
+            new FakeUnitOfWork(),
+            new FakeTokenService(),
+            new RezerviseMetrics());
+
+        var result = await handler.Handle(
+            new LoginCommand { Email = user.Email!, Password = "Passw0rd!23" },
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Contains("AccountDisabled", result.Error!.Message);
     }
 }

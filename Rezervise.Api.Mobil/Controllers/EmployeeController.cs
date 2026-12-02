@@ -8,9 +8,12 @@ using Rezervise.Application.Features.Employees.Commands.CreateEmployee;
 using Rezervise.Application.Features.Employees.Commands.DeactivateEmployee;
 using Rezervise.Application.Features.Employees.Commands.LinkEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.RejectTimeOff;
+using Rezervise.Application.Features.Employees.Commands.RemoveEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployee;
+using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees;
+using Rezervise.Application.Features.Employees.Queries.GetEmployeeAccount;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeById;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeesByBusiness;
@@ -334,10 +337,87 @@ namespace Rezervise.Api.Controllers
             return BadRequest(result);
         }
 
+        /// <summary>
+        /// Çalışanın kullanıcı hesabı durumunu getirir.
+        /// </summary>
+        [HttpGet("{id}/account")]
+        [ProducesResponseType(typeof(Result<EmployeeAccountDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<EmployeeAccountDto>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetAccount(Guid id)
+        {
+            var query = new GetEmployeeAccountQuery { EmployeeId = id };
+            var result = await _mediator.Send(query);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return NotFound(result);
+        }
+
+        /// <summary>
+        /// Çalışanın kullanıcı hesabının bilgilerini (kullanıcı adı ve/veya şifre) günceller.
+        /// </summary>
+        [HttpPut("{id}/account")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> UpdateAccount(Guid id, [FromBody] UpdateEmployeeAccountRequest? body)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var command = new UpdateEmployeeAccountCommand
+            {
+                EmployeeId = id,
+                OwnerId = userId,
+                Email = body?.Email,
+                Password = body?.Password
+            };
+
+            var result = await _mediator.Send(command);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Çalışanın kullanıcı hesabı bağlantısını kaldırır ve hesabı devre dışı bırakır.
+        /// Çalışan kaydı silinmez.
+        /// </summary>
+        [HttpDelete("{id}/account")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> RemoveAccount(Guid id)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var command = new RemoveEmployeeAccountCommand
+            {
+                EmployeeId = id,
+                OwnerId = userId
+            };
+
+            var result = await _mediator.Send(command);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return BadRequest(result);
+        }
+
         // ===== HELPER =====
 
         /// <summary>Hesap ekleme isteği gövdesi.</summary>
         public sealed class LinkEmployeeAccountRequest
+        {
+            public string? Email { get; init; }
+            public string? Password { get; init; }
+        }
+
+        /// <summary>Hesap güncelleme isteği gövdesi.</summary>
+        public sealed class UpdateEmployeeAccountRequest
         {
             public string? Email { get; init; }
             public string? Password { get; init; }

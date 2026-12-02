@@ -65,6 +65,14 @@ namespace Rezervise.Application.Features.Employees.Commands.LinkEmployeeAccount
                 if (accountResult.IsFailure)
                     return Result<Guid>.Failure(accountResult.Error!);
 
+                // Kural: aynı kullanıcı hesabı birden fazla çalışana bağlanamaz.
+                var alreadyLinked = await _employeeRepository.FindAsync(
+                    e => e.UserId == accountResult.Value!.Id && e.Id != employee.Id && !e.IsDeleted,
+                    cancellationToken);
+
+                if (alreadyLinked.Any())
+                    return Result<Guid>.Failure(Error.Conflict("Bu kullanıcı hesabı başka bir çalışana bağlı."));
+
                 employee.LinkToUser(accountResult.Value!);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);

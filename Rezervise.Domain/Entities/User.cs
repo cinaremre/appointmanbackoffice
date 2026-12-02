@@ -466,6 +466,22 @@ namespace Rezervise.Domain.Entities
             AddDomainEvent(new UserAccountUnlockedEvent(Id, Email, $"{FirstName} {LastName}", unlockedBy));
         }
 
+        /// <summary>
+        /// Hesabı geçici olarak devre dışı bırakır (Inactive). Oturum yenileme
+        /// token'i de iptal edilir; hesap bir daha giriş yapamaz. Çalışan kaydı
+        /// gibi referanslar korunur.
+        /// </summary>
+        public void DeactivateAccount(string? reason = null, string? deactivatedBy = null)
+        {
+            if (AccountStatus == EnumAccountStatus.Inactive)
+                return;
+
+            AccountStatus = EnumAccountStatus.Inactive;
+            RevokeRefreshToken(DateTime.UtcNow);
+            UpdatedAt = DateTime.UtcNow;
+            AddDomainEvent(new UserAccountLockedEvent(Id, Email, $"{FirstName} {LastName}", reason ?? "Hesap devre dışı bırakıldı", deactivatedBy));
+        }
+
         public void AddAppointment(Appointment appointment)
         {
             if (appointment == null)

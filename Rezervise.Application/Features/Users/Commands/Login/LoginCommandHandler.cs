@@ -90,6 +90,13 @@ namespace Rezervise.Application.Features.Users.Commands.Login
                     return Result<LoginResponse>.Failure(Error.Unauthorized("Auth.AccountLocked"));
                 }
 
+                // Devre dışı bırakılmış / silinmiş hesaplar giriş yapamaz.
+                if (user.AccountStatus != EnumAccountStatus.Active)
+                {
+                    _metrics.RecordLoginAttempt("account_disabled");
+                    return Result<LoginResponse>.Failure(Error.Unauthorized("Auth.AccountDisabled"));
+                }
+
                 if (!BCryptNet.Verify(request.Password, user.PasswordHash))
                 {
                     user.RegisterFailedLogin(AccountLockoutPolicy.MaxFailedAccessAttempts, AccountLockoutPolicy.LockoutDuration);
