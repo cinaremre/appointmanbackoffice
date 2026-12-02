@@ -75,6 +75,9 @@ public class EmployeeAccountAndWorkingHoursTests
         var ownerEmployee = Assert.Single(business.Employees);
         Assert.Equal(OwnerId, ownerEmployee.UserId);
 
+        // Sahiplik ile çalışan rolü bağımsızdır: kullanıcı işletme admini olarak kalır.
+        Assert.Equal(EnumUserRole.BusinessOwner, owner.Role);
+
         // Varsayılan: işletme çalışma saatleri sahibin çalışma saati olur.
         var ownerHour = Assert.Single(ownerEmployee.WorkingHours);
         Assert.Equal(DayOfWeek.Monday, ownerHour.DayOfWeek);
