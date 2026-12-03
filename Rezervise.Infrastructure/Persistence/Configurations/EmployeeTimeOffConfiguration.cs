@@ -15,11 +15,18 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             builder.Property(x => x.EmployeeId)
                 .IsRequired();
 
+            builder.Property(x => x.BusinessId)
+                .IsRequired();
+
             builder.Property(x => x.StartDate)
                 .IsRequired();
 
             builder.Property(x => x.EndDate)
                 .IsRequired();
+
+            builder.Property(x => x.IsFullDay)
+                .IsRequired()
+                .HasDefaultValue(false);
 
             builder.Property(x => x.Type)
                 .IsRequired()
@@ -29,9 +36,13 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired(false)
                 .HasMaxLength(500);
 
-            builder.Property(x => x.IsApproved)
+            builder.Property(x => x.Status)
                 .IsRequired()
-                .HasDefaultValue(false);
+                .HasConversion<int>()
+                .HasDefaultValue(Rezervise.Domain.Enums.EnumTimeOffStatus.Pending);
+
+            builder.Property(x => x.CreatedByUserId)
+                .IsRequired();
 
             builder.Property(x => x.ApprovedBy)
                 .IsRequired(false)
@@ -43,6 +54,7 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasIndex(x => x.EmployeeId);
+            builder.HasIndex(x => x.BusinessId);
             builder.HasIndex(x => x.StartDate);
             builder.HasIndex(x => new { x.EmployeeId, x.StartDate, x.EndDate });
         }

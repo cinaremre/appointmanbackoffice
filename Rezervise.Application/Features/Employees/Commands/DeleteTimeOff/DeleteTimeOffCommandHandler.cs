@@ -1,0 +1,81 @@
+using Rezervise.Application.Common.Authorization;
+using Rezervise.Application.Common.Interfaces;
+using Rezervise.Application.Common.Results;
+using Rezervise.Domain.Entities;
+using Rezervise.Domain.Exceptions;
+using Rezervise.Domain.Interfaces;
+using MediatR;
+
+namespace Rezervise.Application.Features.Employees.Commands.DeleteTimeOff
+{
+    public class DeleteTimeOffCommandHandler : IRequestHandler<DeleteTimeOffCommand, Result<Guid>>
+    {
+        private readonly IRepository<EmployeeTimeOff> _timeOffRepository;
+        private readonly IRepository<Employee> _employeeRepository;
+        private readonly IRepository<Business> _businessRepository;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUserService _currentUser;
+        private readonly IDateTimeService _dateTimeService;
+
+        public DeleteTimeOffCommandHandler(
+            IRepository<EmployeeTimeOff> timeOffRepository,
+            IRepository<Employee> employeeRepository,
+            IRepository<Business> businessRepository,
+            IUnitOfWork unitOfWork,
+            ICurrentUserService currentUser,
+            IDateTimeService dateTimeService)
+        {
+            _timeOffRepository = timeOffRepository;
+            _employeeRepository = employeeRepository;
+            _businessRepository = businessRepository;
+            _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+            _dateTimeService = dateTimeService;
+        }
+
+        public async Task<Result<Guid>> Handle(DeleteTimeOffCommand request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                if (_currentUser.UserId is null)
+                    return Result<Guid>.Failure(Error.Unauthorized());
+
+                var timeOff = await _timeOffRepository.GetByIdAsync(request.TimeOffId, cancellationToken);
+                if (timeOff is null || timeOff.IsDeleted)
+                    return Result<Guid>.Failure(Error.NotFound("İzin", request.TimeOffId.ToString()));
+
+                var employee = await _employeeRepository.GetByIdAsync(timeOff.EmployeeId, cancellationToken);
+                if (employee is null)
+                    return Result<Guid>.Failure(Error.NotFound("Çalışan", timeOff.EmployeeId.ToString()));
+
+                var business = await _businessRepository.GetByIdAsync(employee.BusinessId, cancellationToken);
+                if (business is null)
+                    return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
+
+                var isManager = CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId);
+                var isSelf = employee.UserId == _currentUser.UserId.Value;
+
+                if (!isManager && !isSelf)
+                    return Result<Guid>.Failure(Error.Unauthorized("Bu izni silme yetkiniz yok."));
+
+                var now = _dateTimeService.ToBusinessLocalTime(_dateTimeService.UtcNow);
+
+                if (now >= timeOff.StartDate)
+                    return Result<Guid>.Failure(Error.BusinessRule("Başlamış izin silinemez."));
+
+                timeOff.SoftDelete();
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                return Result<Guid>.Success(timeOff.Id);
+            }
+            catch (DomainException ex)
+            {
+                return Result<Guid>.Failure(Error.BusinessRule(ex.Message));
+            }
+            catch (Exception ex)
+            {
+                return Result<Guid>.Failure(Error.Internal("İzin silinirken bir hata oluştu.", ex.Message));
+            }
+        }
+    }
+}

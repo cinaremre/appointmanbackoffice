@@ -102,6 +102,7 @@ public class GetAvailableSlotsQueryHandlerTests
             new FakeRepository<Employee>(new[] { employee }),
             new FakeRepository<Service>(new[] { CreateService() }),
             new FakeRepository<Appointment>(),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             clock);
 
         var result = await sut.Handle(NewQuery(), CancellationToken.None);
@@ -120,6 +121,7 @@ public class GetAvailableSlotsQueryHandlerTests
             new FakeRepository<Employee>(new[] { CreateEmployee(clock) }),
             new FakeRepository<Service>(new[] { CreateService() }),
             throwing,
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             clock);
 
         var result = await sut.Handle(NewQuery(), CancellationToken.None);
@@ -169,5 +171,6 @@ public class GetAvailableSlotsQueryHandlerTests
             new FakeRepository<Employee>(new[] { CreateEmployee(clock, breakStart, breakEnd) }),
             new FakeRepository<Service>(new[] { CreateService() }),
             new FakeRepository<Appointment>(appointments),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             clock);
 }

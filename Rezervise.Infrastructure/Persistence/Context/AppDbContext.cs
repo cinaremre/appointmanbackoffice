@@ -34,6 +34,7 @@ namespace Rezervise.Infrastructure.Persistence.Context
         public DbSet<EmployeeService> EmployeeServices { get; set; }
         public DbSet<EmployeeWorkingHour> EmployeeWorkingHours { get; set; }
         public DbSet<EmployeeTimeOff> EmployeeTimeOffs { get; set; }
+        public DbSet<EmployeeSpecialWorkingHour> EmployeeSpecialWorkingHours { get; set; }
         public DbSet<Service> Services { get; set; }
         public DbSet<ServiceCategory> ServiceCategories { get; set; }
         public DbSet<ServiceCategoryTranslation> ServiceCategoryTranslations { get; set; }

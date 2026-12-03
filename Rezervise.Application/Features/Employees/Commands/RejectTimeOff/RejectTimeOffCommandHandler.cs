@@ -19,19 +19,22 @@ namespace Rezervise.Application.Features.Employees.Commands.RejectTimeOff
         private readonly IRepository<Business> _businessRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
+        private readonly IDateTimeService _dateTimeService;
 
         public RejectTimeOffCommandHandler(
             IRepository<EmployeeTimeOff> timeOffRepository,
             IRepository<Employee> employeeRepository,
             IRepository<Business> businessRepository,
             IUnitOfWork unitOfWork,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IDateTimeService dateTimeService)
         {
             _timeOffRepository = timeOffRepository;
             _employeeRepository = employeeRepository;
             _businessRepository = businessRepository;
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
+            _dateTimeService = dateTimeService;
         }
 
         public async Task<Result<Guid>> Handle(
@@ -71,6 +74,12 @@ namespace Rezervise.Application.Features.Employees.Commands.RejectTimeOff
                 if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
                     return Result<Guid>.Failure(
                         Error.Forbidden("Bu izni reddetme yetkiniz yok."));
+
+                // Başlamış veya süresi geçmiş izin değiştirilemez.
+                var now = _dateTimeService.ToBusinessLocalTime(_dateTimeService.UtcNow);
+                if (now >= timeOff.StartDate)
+                    return Result<Guid>.Failure(
+                        Error.BusinessRule("Başlamış veya süresi geçmiş izin reddedilemez."));
 
                 timeOff.Reject();
 

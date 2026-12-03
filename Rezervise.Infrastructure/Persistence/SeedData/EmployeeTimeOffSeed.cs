@@ -21,15 +21,18 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             var timeOffs = new List<EmployeeTimeOff>
             {
                 // Emre Genc: 3 günlük yıllık izin (gelecek)
-                CreateTimeOff(EmployeeSeed.Emp2Id, today.AddDays(3), today.AddDays(5),
+                CreateTimeOff(EmployeeSeed.Emp2Id, BusinessSeed.Biz1Id, UserSeed.Owner1Id,
+                    today.AddDays(3), today.AddDays(5),
                     EnumTimeOffType.Vacation, "Yıllık izin", true, UserSeed.Owner1Id.ToString()),
 
                 // Buse Sanat: 1 günlük hastalık izni (yarın)
-                CreateTimeOff(EmployeeSeed.Emp7Id, today.AddDays(1), today.AddDays(2),
+                CreateTimeOff(EmployeeSeed.Emp7Id, BusinessSeed.Biz3Id, UserSeed.Owner3Id,
+                    today.AddDays(1), today.AddDays(2),
                     EnumTimeOffType.SickLeave, "Grip", true, UserSeed.Owner3Id.ToString()),
 
                 // Dr. Cem: 5 günlük tatil (10 gün sonra)
-                CreateTimeOff(EmployeeSeed.Emp11Id, today.AddDays(10), today.AddDays(14),
+                CreateTimeOff(EmployeeSeed.Emp11Id, BusinessSeed.Biz5Id, UserSeed.Owner2Id,
+                    today.AddDays(10), today.AddDays(14),
                     EnumTimeOffType.Vacation, "Tatil", true, UserSeed.Owner2Id.ToString())
             };
 
@@ -39,12 +42,20 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             logger.LogInformation("EmployeeTimeOffs seed edildi: {Count} kayıt", timeOffs.Count);
         }
 
-        private static EmployeeTimeOff CreateTimeOff(Guid employeeId, DateTime start, DateTime end,
-            EnumTimeOffType type, string reason, bool approved, string approvedBy)
+        private static EmployeeTimeOff CreateTimeOff(Guid employeeId, Guid businessId, Guid createdByUserId,
+            DateTime start, DateTime end, EnumTimeOffType type, string reason, bool approved, string approvedBy)
         {
-            var timeOff = new EmployeeTimeOff(Guid.NewGuid(), employeeId, start, end, type, reason);
+            // Tam gün izin: son günün sonuna kadar (bitiş dahil).
+            var normalizedStart = start.Date;
+            var normalizedEnd = end.Date.AddDays(1).AddTicks(-1);
+
+            var timeOff = new EmployeeTimeOff(
+                Guid.NewGuid(), employeeId, businessId, normalizedStart, normalizedEnd,
+                true, type, createdByUserId, reason);
+
             if (approved)
                 timeOff.Approve(approvedBy);
+
             return timeOff;
         }
     }

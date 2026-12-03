@@ -180,6 +180,7 @@ public class GetAvailableEmployeesQueryHandlerTests
             new FakeRepository<Appointment>(appointments),
             new FakeRepository<Service>(new[] { service ?? TestData.NewService(BusinessId, ServiceId, 30) }),
             new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             new StubDateTimeService(NowUtc));
     }
 }

@@ -13,6 +13,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
         private readonly IRepository<Employee> _employeeRepository;
         private readonly IRepository<Service> _serviceRepository;
         private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IRepository<EmployeeSpecialWorkingHour> _specialHourRepository;
         private readonly IDateTimeService _dateTimeService;
 
         public GetAvailableSlotsQueryHandler(
@@ -20,12 +21,14 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
             IRepository<Employee> employeeRepository,
             IRepository<Service> serviceRepository,
             IRepository<Appointment> appointmentRepository,
+            IRepository<EmployeeSpecialWorkingHour> specialHourRepository,
             IDateTimeService dateTimeService)
         {
             _businessRepository = businessRepository;
             _employeeRepository = employeeRepository;
             _serviceRepository = serviceRepository;
             _appointmentRepository = appointmentRepository;
+            _specialHourRepository = specialHourRepository;
             _dateTimeService = dateTimeService;
         }
 
@@ -95,19 +98,38 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
                 if (date < businessNow.Date)
                     return Result<List<AvailableSlotDto>>.Failure(Error.BusinessRule("Geçmiş tarih için randevu alınamaz."));
 
-                // 6. Çalışanın o günkü mesai saati, müsaitlik için esas alınır.
+                // 6. O güne özel çalışma saati (Senaryo E) normal haftalık takvimin
+                //    önüne geçer. Kapalı işaretliyse o gün hiç slot üretilmez.
+                var specialHours = await _specialHourRepository.FindAsync(
+                    s => s.EmployeeId == request.EmployeeId && s.Date == date && !s.IsDeleted,
+                    cancellationToken);
+
+                var specialHour = specialHours.FirstOrDefault();
+
+                if (specialHour is not null && specialHour.IsClosed)
+                    return Result<List<AvailableSlotDto>>.Success(new List<AvailableSlotDto>());
+
+                var usesSpecialSchedule = specialHour is not null;
+
+                // 7. Çalışanın o günkü mesai saati, müsaitlik için esas alınır.
                 //    Çalışanın kendi mesai kaydı yoksa işletmenin genel mesaisi devreye girer.
                 var employeeWorkingHour = employee.GetWorkingHourByDay(date.DayOfWeek);
                 var usesEmployeeSchedule = employeeWorkingHour is not null && !employeeWorkingHour.IsClosed;
                 var businessWorkingHour = usesEmployeeSchedule ? null : business.GetWorkingHourByDay(date.DayOfWeek);
 
-                if (!usesEmployeeSchedule && (businessWorkingHour is null || businessWorkingHour.IsClosed))
+                if (!usesSpecialSchedule && !usesEmployeeSchedule &&
+                    (businessWorkingHour is null || businessWorkingHour.IsClosed))
                     return Result<List<AvailableSlotDto>>.Success(new List<AvailableSlotDto>());
 
-                var effectiveStart = usesEmployeeSchedule ? employeeWorkingHour!.StartTime : businessWorkingHour!.StartTime;
-                var effectiveEnd = usesEmployeeSchedule ? employeeWorkingHour!.EndTime : businessWorkingHour!.EndTime;
+                var effectiveStart = usesSpecialSchedule
+                    ? specialHour!.StartTime
+                    : usesEmployeeSchedule ? employeeWorkingHour!.StartTime : businessWorkingHour!.StartTime;
 
-                // 7. O günkü mevcut randevuları getir.
+                var effectiveEnd = usesSpecialSchedule
+                    ? specialHour!.EndTime
+                    : usesEmployeeSchedule ? employeeWorkingHour!.EndTime : businessWorkingHour!.EndTime;
+
+                // 8. O günkü mevcut randevuları getir.
                 //    Randevular DB'de UTC saklanır; önceki gün başlayıp bu gün taşan
                 //    randevuların da kaçması için UTC penceresi bir gün genişletilir.
                 //    Service include edilir: çakışma penceresi mevcut randevunun gerçek süresini kullanır.
@@ -122,10 +144,10 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
                     new[] { nameof(Appointment.Service) },
                     cancellationToken);
 
-                // 8. Hizmet süresi
+                // 9. Hizmet süresi
                 var duration = service.DurationInMinutes;
 
-                // 9. Yerel duvar saatinde slot adayları oluştur; dönüş değerleri UTC olacak.
+                // 10. Yerel duvar saatinde slot adayları oluştur; dönüş değerleri UTC olacak.
                 var slots = new List<AvailableSlotDto>();
                 var localSlotStart = date.Add(effectiveStart);
                 var localWorkingEnd = date.Add(effectiveEnd);
@@ -134,12 +156,15 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
                 {
                     var localSlotEnd = localSlotStart.AddMinutes(duration);
 
-                    // Mesai kontrolü: çalışanın kendi mesaisi esas alınır; kendi mesai
-                    // kaydı yoksa işletme mesaisi kullanılır. Mola ve onaylı izin
-                    // kontrolleri TUM aralık üzerinden yapılır.
-                    var isWithinSchedule = usesEmployeeSchedule
-                        ? employee.IsWorkingDuring(localSlotStart, localSlotEnd)
-                        : business.IsOpenDuring(localSlotStart, localSlotEnd);
+                    // Mesai kontrolü: o güne özel tanım varsa yalnızca o saat aralığı
+                    // geçerlidir; aksi halde çalışanın kendi mesaisi, o da yoksa
+                    // işletme mesaisi kullanılır. Mola ve onaylı izin kontrolleri
+                    // TÜM aralık üzerinden yapılır.
+                    var isWithinSchedule = usesSpecialSchedule
+                        ? localSlotStart.TimeOfDay >= effectiveStart && localSlotEnd.TimeOfDay <= effectiveEnd
+                        : usesEmployeeSchedule
+                            ? employee.IsWorkingDuring(localSlotStart, localSlotEnd)
+                            : business.IsOpenDuring(localSlotStart, localSlotEnd);
                     var isOnApprovedTimeOff = employee.IsOnApprovedTimeOff(localSlotStart, localSlotEnd);
 
                     // Randevular UTC öldüğündan çakışma ve geçmişlik UTC anlarında karşılaştırılır.

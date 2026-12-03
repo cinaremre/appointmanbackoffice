@@ -12,6 +12,7 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IRepository<Service> _serviceRepository;
         private readonly IRepository<Business> _businessRepository;
+        private readonly IRepository<EmployeeSpecialWorkingHour> _specialHourRepository;
         private readonly IDateTimeService _dateTimeService;
 
         public GetAvailableEmployeesQueryHandler(
@@ -19,12 +20,14 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
             IRepository<Appointment> appointmentRepository,
             IRepository<Service> serviceRepository,
             IRepository<Business> businessRepository,
+            IRepository<EmployeeSpecialWorkingHour> specialHourRepository,
             IDateTimeService dateTimeService)
         {
             _employeeRepository = employeeRepository;
             _appointmentRepository = appointmentRepository;
             _serviceRepository = serviceRepository;
             _businessRepository = businessRepository;
+            _specialHourRepository = specialHourRepository;
             _dateTimeService = dateTimeService;
         }
 
@@ -87,8 +90,24 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
                     var endTime = startTime.AddMinutes(service.DurationInMinutes);
 
                     // Çalışma saati ve izin kontrolleri bellekte yapılır; navigasyonlar zaten yüklü.
+                    // O güne özel çalışma saati normal haftalık takvimin önüne geçer.
+                    var candidateEmployeeIds = availableEmployees.Select(e => e.Id).ToList();
+                    var specialHours = await _specialHourRepository.FindAsync(
+                        s => candidateEmployeeIds.Contains(s.EmployeeId) &&
+                             s.Date == businessLocalStart.Date &&
+                             !s.IsDeleted,
+                        cancellationToken);
+
+                    var specialByEmployee = specialHours
+                        .GroupBy(s => s.EmployeeId)
+                        .ToDictionary(g => g.Key, g => g.First());
+
                     var scheduleEligible = availableEmployees
-                        .Where(e => IsScheduled(e, business, businessLocalStart, businessLocalEnd))
+                        .Where(e =>
+                        {
+                            specialByEmployee.TryGetValue(e.Id, out var special);
+                            return IsScheduled(e, business, special, businessLocalStart, businessLocalEnd);
+                        })
                         .ToList();
 
                     if (scheduleEligible.Count == 0)
@@ -160,10 +179,22 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
         /// <param name="localStart">İşletme yerel saatinde aralık başlangıcı.</param>
         /// <param name="localEnd">İşletme yerel saatinde aralık bitişi.</param>
         /// <returns>Çalışan bu aralığı verebiliyorsa true.</returns>
-        private static bool IsScheduled(Employee employee, Business? business, DateTime localStart, DateTime localEnd)
+        private static bool IsScheduled(
+            Employee employee,
+            Business? business,
+            EmployeeSpecialWorkingHour? specialHour,
+            DateTime localStart,
+            DateTime localEnd)
         {
             if (employee.IsOnTimeOff(localStart))
                 return false;
+
+            if (specialHour is not null)
+            {
+                return !specialHour.IsClosed &&
+                       localStart.TimeOfDay >= specialHour.StartTime &&
+                       localEnd.TimeOfDay <= specialHour.EndTime;
+            }
 
             return employee.WorkingHours.Count > 0
                 ? employee.IsWorkingOn(localStart)

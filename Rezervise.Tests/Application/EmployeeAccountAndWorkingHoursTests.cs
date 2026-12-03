@@ -386,6 +386,7 @@ public class EmployeeAccountAndWorkingHoursTests
             new FakeRepository<Employee>(new[] { employee }),
             new FakeRepository<Service>(new[] { service }),
             new FakeRepository<Appointment>(),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             clock);
 
         var result = await handler.Handle(

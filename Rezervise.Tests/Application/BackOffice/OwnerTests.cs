@@ -244,7 +244,8 @@ public class OwnerTests
             new FakeRepository<Appointment>(),
             businessRepo,
             new FakeUnitOfWork(),
-            currentUser);
+            currentUser,
+            new StubDateTimeService(NowUtc));
 
         var mediator = new FakeMediator(async request =>
         {

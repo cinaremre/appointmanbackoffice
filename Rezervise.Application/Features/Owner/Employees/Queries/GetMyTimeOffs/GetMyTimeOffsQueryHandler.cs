@@ -119,12 +119,13 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyTimeOffs
         /// </summary>
         private static OwnerTimeOffStatus ResolveStatus(EmployeeTimeOff timeOff)
         {
-            if (timeOff.IsDeleted)
-                return OwnerTimeOffStatus.Rejected;
-
-            return timeOff.IsApproved
-                ? OwnerTimeOffStatus.Approved
-                : OwnerTimeOffStatus.Pending;
+            return timeOff.Status switch
+            {
+                Domain.Enums.EnumTimeOffStatus.Approved => OwnerTimeOffStatus.Approved,
+                Domain.Enums.EnumTimeOffStatus.Cancelled => OwnerTimeOffStatus.Rejected,
+                Domain.Enums.EnumTimeOffStatus.Rejected => OwnerTimeOffStatus.Rejected,
+                _ => OwnerTimeOffStatus.Pending
+            };
         }
     }
 }

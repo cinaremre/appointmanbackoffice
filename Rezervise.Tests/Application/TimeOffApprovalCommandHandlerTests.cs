@@ -149,7 +149,8 @@ public class TimeOffApprovalCommandHandlerTests
             new FakeRepository<Appointment>(appointments),
             new FakeRepository<Business>(new[] { TestData.NewBusiness(OwnerId, BusinessId) }),
             new FakeUnitOfWork(),
-            currentUser);
+            currentUser,
+            new StubDateTimeService(new DateTime(2026, 11, 21, 12, 0, 0, DateTimeKind.Utc)));
 
         return (timeOff, handler);
     }
@@ -164,7 +165,8 @@ public class TimeOffApprovalCommandHandlerTests
             new FakeRepository<Employee>(new[] { TestData.NewEmployee(BusinessId, EmployeeId) }),
             new FakeRepository<Business>(new[] { TestData.NewBusiness(OwnerId, BusinessId) }),
             new FakeUnitOfWork(),
-            currentUser);
+            currentUser,
+            new StubDateTimeService(new DateTime(2026, 11, 21, 12, 0, 0, DateTimeKind.Utc)));
 
         return (timeOff, handler);
     }

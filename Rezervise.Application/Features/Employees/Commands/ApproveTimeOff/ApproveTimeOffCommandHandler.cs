@@ -21,6 +21,7 @@ namespace Rezervise.Application.Features.Employees.Commands.ApproveTimeOff
         private readonly IRepository<Business> _businessRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
+        private readonly IDateTimeService _dateTimeService;
 
         public ApproveTimeOffCommandHandler(
             IRepository<EmployeeTimeOff> timeOffRepository,
@@ -28,7 +29,8 @@ namespace Rezervise.Application.Features.Employees.Commands.ApproveTimeOff
             IRepository<Appointment> appointmentRepository,
             IRepository<Business> businessRepository,
             IUnitOfWork unitOfWork,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IDateTimeService dateTimeService)
         {
             _timeOffRepository = timeOffRepository;
             _employeeRepository = employeeRepository;
@@ -36,6 +38,7 @@ namespace Rezervise.Application.Features.Employees.Commands.ApproveTimeOff
             _businessRepository = businessRepository;
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
+            _dateTimeService = dateTimeService;
         }
 
         public async Task<Result<Guid>> Handle(
@@ -75,6 +78,12 @@ namespace Rezervise.Application.Features.Employees.Commands.ApproveTimeOff
                 if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
                     return Result<Guid>.Failure(
                         Error.Forbidden("Bu izni onaylama yetkiniz yok."));
+
+                // Başlamış veya süresi geçmiş izin değiştirilemez.
+                var now = _dateTimeService.ToBusinessLocalTime(_dateTimeService.UtcNow);
+                if (now >= timeOff.StartDate)
+                    return Result<Guid>.Failure(
+                        Error.BusinessRule("Başlamış veya süresi geçmiş izin onaylanamaz."));
 
                 // İzin aralığında çalışanın aktif randevusu varsa onay verilmez.
                 // DB sorgusu geniş gün aralığıyla sınırlanır; kesin çakışma domain kuralıyla kararlaşır.

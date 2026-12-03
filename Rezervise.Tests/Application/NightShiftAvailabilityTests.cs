@@ -140,6 +140,7 @@ public class NightShiftAvailabilityTests
             new FakeRepository<Appointment>(appointments),
             new FakeRepository<Service>(new[] { TestData.NewService(BusinessId, ServiceId, 30) }),
             new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             new StubDateTimeService(NowUtc));
     }
 
@@ -153,6 +154,7 @@ public class NightShiftAvailabilityTests
             new FakeRepository<Employee>(new[] { employee }),
             new FakeRepository<Service>(new[] { TestData.NewService(BusinessId, ServiceId, 30) }),
             new FakeRepository<Appointment>(appointments),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             new StubDateTimeService(NowUtc));
     }
 

@@ -4,19 +4,30 @@ using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Employees.Commands.ActivateEmployee;
 using Rezervise.Application.Features.Employees.Commands.ApproveTimeOff;
+using Rezervise.Application.Features.Employees.Commands.CancelTimeOff;
 using Rezervise.Application.Features.Employees.Commands.CreateEmployee;
+using Rezervise.Application.Features.Employees.Commands.CreateEmployeeSpecialWorkingHour;
+using Rezervise.Application.Features.Employees.Commands.CreateTimeOff;
 using Rezervise.Application.Features.Employees.Commands.DeactivateEmployee;
+using Rezervise.Application.Features.Employees.Commands.DeleteEmployeeSpecialWorkingHour;
+using Rezervise.Application.Features.Employees.Commands.DeleteTimeOff;
 using Rezervise.Application.Features.Employees.Commands.LinkEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.RejectTimeOff;
 using Rezervise.Application.Features.Employees.Commands.RemoveEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployee;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeAccount;
+using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecialWorkingHour;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkingHours;
+using Rezervise.Application.Features.Employees.Commands.UpdateTimeOff;
 using Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeAccount;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeById;
+using Rezervise.Application.Features.Employees.Queries.GetEmployeeSpecialWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeesByBusiness;
+using Rezervise.Application.Features.Employees.Queries.GetTimeOffById;
+using Rezervise.Application.Features.Employees.Queries.GetTimeOffs;
+using Rezervise.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -407,7 +418,304 @@ namespace Rezervise.Api.Controllers
             return BadRequest(result);
         }
 
+        // ===== İZİN (LEAVE) ENDPOINT'LERİ =====
+
+        /// <summary>
+        /// Çalışana izin ekler. Yönetici her çalışana, normal çalışan yalnızca
+        /// kendisine izin ekleyebilir. Tam gün veya saatlik izin desteklenir.
+        /// </summary>
+        [HttpPost("~/api/employees/{employeeId}/leaves")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> CreateLeave(Guid employeeId, [FromBody] LeaveRequest body)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var command = new CreateTimeOffCommand
+            {
+                EmployeeId = employeeId,
+                OwnerId = userId,
+                StartDate = body.StartDate,
+                EndDate = body.EndDate,
+                IsFullDay = body.IsFullDay,
+                Type = body.Type,
+                Reason = body.Reason
+            };
+
+            var result = await _mediator.Send(command);
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// Çalışanın izinlerini listeler. Tarih aralığı (startDate/endDate) ve
+        /// durum filtreleri opsiyoneldir.
+        /// </summary>
+        [HttpGet("~/api/employees/{employeeId}/leaves")]
+        [ProducesResponseType(typeof(Result<List<EmployeeTimeOffDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<EmployeeTimeOffDto>>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetLeaves(
+            Guid employeeId,
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null,
+            [FromQuery] EnumTimeOffStatus? status = null)
+        {
+            var query = new GetTimeOffsQuery
+            {
+                EmployeeId = employeeId,
+                StartDate = startDate,
+                EndDate = endDate,
+                Status = status
+            };
+
+            var result = await _mediator.Send(query);
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// Tek bir izin kaydını getirir.
+        /// </summary>
+        [HttpGet("~/api/employees/{employeeId}/leaves/{leaveId}")]
+        [ProducesResponseType(typeof(Result<EmployeeTimeOffDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<EmployeeTimeOffDto>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetLeave(Guid employeeId, Guid leaveId)
+        {
+            var query = new GetTimeOffByIdQuery
+            {
+                EmployeeId = employeeId,
+                TimeOffId = leaveId
+            };
+
+            var result = await _mediator.Send(query);
+
+            return result.IsSuccess ? Ok(result) : NotFound(result);
+        }
+
+        /// <summary>
+        /// Başlamamış ve onay bekleyen bir izni düzenler.
+        /// </summary>
+        [HttpPut("~/api/employees/{employeeId}/leaves/{leaveId}")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> UpdateLeave(Guid employeeId, Guid leaveId, [FromBody] LeaveRequest body)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var command = new UpdateTimeOffCommand
+            {
+                EmployeeId = employeeId,
+                TimeOffId = leaveId,
+                OwnerId = userId,
+                StartDate = body.StartDate,
+                EndDate = body.EndDate,
+                IsFullDay = body.IsFullDay,
+                Type = body.Type,
+                Reason = body.Reason
+            };
+
+            var result = await _mediator.Send(command);
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// Başlamamış bir izni siler. Yönetici her çalışanın, normal çalışan
+        /// kendi iznini silebilir.
+        /// </summary>
+        [HttpDelete("~/api/employees/{employeeId}/leaves/{leaveId}")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> DeleteLeave(Guid employeeId, Guid leaveId)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var command = new DeleteTimeOffCommand
+            {
+                EmployeeId = employeeId,
+                TimeOffId = leaveId,
+                OwnerId = userId
+            };
+
+            var result = await _mediator.Send(command);
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// İzni onaylar. Yalnızca işletme sahibi/yöneticisi.
+        /// </summary>
+        [HttpPost("~/api/employees/{employeeId}/leaves/{leaveId}/approve")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> ApproveLeave(Guid employeeId, Guid leaveId)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var result = await _mediator.Send(new ApproveTimeOffCommand
+            {
+                TimeOffId = leaveId,
+                RequesterId = userId
+            });
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// İzni reddeder. Yalnızca işletme sahibi/yöneticisi.
+        /// </summary>
+        [HttpPost("~/api/employees/{employeeId}/leaves/{leaveId}/reject")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> RejectLeave(Guid employeeId, Guid leaveId)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var result = await _mediator.Send(new RejectTimeOffCommand
+            {
+                TimeOffId = leaveId,
+                RequesterId = userId
+            });
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// İzni iptal eder. Başlamadan önce çalışan kendi iznini, yönetici her
+        /// izni iptal edebilir; başladıktan sonra yalnızca yönetici.
+        /// </summary>
+        [HttpPost("~/api/employees/{employeeId}/leaves/{leaveId}/cancel")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> CancelLeave(Guid employeeId, Guid leaveId)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var result = await _mediator.Send(new CancelTimeOffCommand
+            {
+                EmployeeId = employeeId,
+                TimeOffId = leaveId,
+                OwnerId = userId
+            });
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        // ===== TARİHE ÖZEL ÇALIŞMA SAATİ ENDPOINT'LERİ =====
+
+        /// <summary>
+        /// Çalışanın tarihe özel çalışma saatlerini listeler.
+        /// </summary>
+        [HttpGet("~/api/employees/{employeeId}/special-working-hours")]
+        [ProducesResponseType(typeof(Result<List<EmployeeSpecialWorkingHourDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<EmployeeSpecialWorkingHourDto>>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetSpecialWorkingHours(
+            Guid employeeId,
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null)
+        {
+            var result = await _mediator.Send(new GetEmployeeSpecialWorkingHoursQuery
+            {
+                EmployeeId = employeeId,
+                StartDate = startDate,
+                EndDate = endDate
+            });
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// Tarihe özel çalışma saati ekler (yalnızca işletme yöneticisi).
+        /// </summary>
+        [HttpPost("~/api/employees/{employeeId}/special-working-hours")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> CreateSpecialWorkingHour(
+            Guid employeeId,
+            [FromBody] EmployeeSpecialWorkingHourInput body)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var result = await _mediator.Send(new CreateEmployeeSpecialWorkingHourCommand
+            {
+                EmployeeId = employeeId,
+                OwnerId = userId,
+                Date = body.Date,
+                StartTime = body.StartTime,
+                EndTime = body.EndTime,
+                IsClosed = body.IsClosed
+            });
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// Tarihe özel çalışma saatini günceller (yalnızca işletme yöneticisi).
+        /// </summary>
+        [HttpPut("~/api/employees/{employeeId}/special-working-hours/{specialWorkingHourId}")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> UpdateSpecialWorkingHour(
+            Guid employeeId,
+            Guid specialWorkingHourId,
+            [FromBody] EmployeeSpecialWorkingHourInput body)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var result = await _mediator.Send(new UpdateEmployeeSpecialWorkingHourCommand
+            {
+                EmployeeId = employeeId,
+                SpecialWorkingHourId = specialWorkingHourId,
+                OwnerId = userId,
+                Date = body.Date,
+                StartTime = body.StartTime,
+                EndTime = body.EndTime,
+                IsClosed = body.IsClosed
+            });
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
+        /// Tarihe özel çalışma saatini siler (yalnızca işletme yöneticisi).
+        /// </summary>
+        [HttpDelete("~/api/employees/{employeeId}/special-working-hours/{specialWorkingHourId}")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> DeleteSpecialWorkingHour(Guid employeeId, Guid specialWorkingHourId)
+        {
+            if (ResolveCurrentUserId(out var userId) is { } unauthorized)
+                return unauthorized;
+
+            var result = await _mediator.Send(new DeleteEmployeeSpecialWorkingHourCommand
+            {
+                EmployeeId = employeeId,
+                SpecialWorkingHourId = specialWorkingHourId,
+                OwnerId = userId
+            });
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
         // ===== HELPER =====
+
+        /// <summary>İzin oluşturma/güncelleme isteği gövdesi.</summary>
+        public sealed class LeaveRequest
+        {
+            public DateTime StartDate { get; init; }
+            public DateTime EndDate { get; init; }
+            public bool IsFullDay { get; init; }
+            public EnumTimeOffType Type { get; init; }
+            public string? Reason { get; init; }
+        }
 
         /// <summary>Hesap ekleme isteği gövdesi.</summary>
         public sealed class LinkEmployeeAccountRequest
