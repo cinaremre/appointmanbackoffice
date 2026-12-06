@@ -607,11 +607,13 @@ namespace Rezervise.Api.Controllers
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        // ===== TARİHE ÖZEL ÇALIŞMA SAATİ ENDPOINT'LERİ =====
+        // ===== TARİHE ÖZEL ÇALIŞMA SAATİ / SCHEDULE OVERRIDE ENDPOINT'LERİ =====
+        // Hem /schedule-overrides hem de eski /special-working-hours yolu desteklenir.
 
         /// <summary>
         /// Çalışanın tarihe özel çalışma saatlerini listeler.
         /// </summary>
+        [HttpGet("~/api/employees/{employeeId}/schedule-overrides")]
         [HttpGet("~/api/employees/{employeeId}/special-working-hours")]
         [ProducesResponseType(typeof(Result<List<EmployeeSpecialWorkingHourDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<List<EmployeeSpecialWorkingHourDto>>), StatusCodes.Status404NotFound)]
@@ -633,6 +635,7 @@ namespace Rezervise.Api.Controllers
         /// <summary>
         /// Tarihe özel çalışma saati ekler (yalnızca işletme yöneticisi).
         /// </summary>
+        [HttpPost("~/api/employees/{employeeId}/schedule-overrides")]
         [HttpPost("~/api/employees/{employeeId}/special-working-hours")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
@@ -659,6 +662,7 @@ namespace Rezervise.Api.Controllers
         /// <summary>
         /// Tarihe özel çalışma saatini günceller (yalnızca işletme yöneticisi).
         /// </summary>
+        [HttpPut("~/api/employees/{employeeId}/schedule-overrides/{specialWorkingHourId}")]
         [HttpPut("~/api/employees/{employeeId}/special-working-hours/{specialWorkingHourId}")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
@@ -687,6 +691,7 @@ namespace Rezervise.Api.Controllers
         /// <summary>
         /// Tarihe özel çalışma saatini siler (yalnızca işletme yöneticisi).
         /// </summary>
+        [HttpDelete("~/api/employees/{employeeId}/schedule-overrides/{specialWorkingHourId}")]
         [HttpDelete("~/api/employees/{employeeId}/special-working-hours/{specialWorkingHourId}")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]

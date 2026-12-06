@@ -3,9 +3,11 @@ using Rezervise.Domain.Exceptions;
 namespace Rezervise.Domain.Entities
 {
     /// <summary>
-    /// Çalışanın haftalık takviminden bağımsız, belirli bir tarihe özel çalışma
-    /// saati (özel müsaitlik) veya kapalılık kaydı. Örneğin normalde kapalı
-    /// olan bir Pazar günü için özel çalışma saati tanımlanabilir.
+    /// Çalışanın haftalık takvimini geçersiz kılan tarih bazlı özel çalışma
+    /// saati (schedule override) veya kapalılık kaydı. Örneğin normalde
+    /// 09:00-18:00 çalışan biri için 20 Aralık'ta 10:00-15:00 tanımlanabilir.
+    /// O tarihte haftalık takvim yerine bu kayıt geçerlidir; kayıt yoksa
+    /// normal haftalık çalışma saatleri kullanılır.
     /// </summary>
     public class EmployeeSpecialWorkingHour : BaseEntity
     {
