@@ -74,6 +74,12 @@ namespace Rezervise.Domain.Entities
         public bool CanEditOthersSpecialHours { get; private set; }
 
         /// <summary>
+        /// Kendi izin kayıtlarını (oluşturulmuş talepleri) düzenleme yetkisi.
+        /// İzin talep etme yetkisinden (CanManageOwnTimeOffs) bağımsızdır.
+        /// </summary>
+        public bool CanEditOwnLeaves { get; private set; }
+
+        /// <summary>
         /// Çalışan kendi iznini oluşturduğunda/düzenlediğinde yönetici onayı
         /// gerekip gerekmediği. Yetki verilirken yönetici tarafından seçilir.
         /// </summary>
@@ -131,6 +137,7 @@ namespace Rezervise.Domain.Entities
             CanAddLeaveForOthers = false;
             CanEditOthersLeaves = false;
             CanEditOthersSpecialHours = false;
+            CanEditOwnLeaves = false;
             RequireApprovalForOwnLeave = true;
 
             AddDomainEvent(new EmployeeCreatedEvent(Id, BusinessId, GetFullName()));
@@ -325,7 +332,7 @@ namespace Rezervise.Domain.Entities
                 EnumEmployeePermission.CanAddLeaveForOthers => CanAddLeaveForOthers,
                 EnumEmployeePermission.CanRequestOwnLeave => CanManageOwnTimeOffs,
                 EnumEmployeePermission.CanEditOthersLeaves => CanEditOthersLeaves,
-                EnumEmployeePermission.CanEditOwnLeaves => CanManageOwnTimeOffs,
+                EnumEmployeePermission.CanEditOwnLeaves => CanEditOwnLeaves,
                 EnumEmployeePermission.CanEditOthersSpecialHours => CanEditOthersSpecialHours,
                 EnumEmployeePermission.CanEditOwnSpecialHours => CanManageOwnSpecialWorkingHours,
                 _ => throw new DomainException("Tanımsız çalışan yetkisi.")
@@ -367,7 +374,7 @@ namespace Rezervise.Domain.Entities
                     CanEditOthersLeaves = value;
                     break;
                 case EnumEmployeePermission.CanEditOwnLeaves:
-                    CanManageOwnTimeOffs = value;
+                    CanEditOwnLeaves = value;
                     break;
                 case EnumEmployeePermission.CanEditOthersSpecialHours:
                     CanEditOthersSpecialHours = value;
@@ -407,7 +414,10 @@ namespace Rezervise.Domain.Entities
             CanEditAllWorkingHours = canEditAllWorkingHours;
             CanManageOwnWorkingHours = canEditOwnWorkingHours;
             CanAddLeaveForOthers = canAddLeaveForOthers;
-            CanManageOwnTimeOffs = canRequestOwnLeave || canEditOwnLeaves;
+            // Iki yetki birbirinden bagimsizdir: talep olusturma ile mevcut
+            // kayitlari duzenleme ayri ayri verilebilir.
+            CanManageOwnTimeOffs = canRequestOwnLeave;
+            CanEditOwnLeaves = canEditOwnLeaves;
             CanEditOthersLeaves = canEditOthersLeaves;
             CanEditOthersSpecialHours = canEditOthersSpecialHours;
             CanManageOwnSpecialWorkingHours = canEditOwnSpecialHours;
@@ -426,6 +436,17 @@ namespace Rezervise.Domain.Entities
         {
             if (!HasPermission(permission))
                 throw new DomainException("Employee.PermissionDenied");
+        }
+
+        /// <summary>
+        /// Çalışanın kendi özel çalışma saati değişikliklerinde yönetici onayı
+        /// gerekip gerekmediğini ayarlar. Yalnızca işletme yöneticisi çağırır.
+        /// </summary>
+        /// <param name="required">true ise kendi özel saatleri onaya düşer.</param>
+        public void SetSpecialWorkingHourApprovalRequired(bool required)
+        {
+            SpecialWorkingHourApprovalRequired = required;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         /// <summary>

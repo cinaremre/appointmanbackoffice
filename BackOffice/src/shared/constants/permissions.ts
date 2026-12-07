@@ -51,6 +51,9 @@ export const OWNER_PERMISSIONS = {
   stock: "owner.stock",
   packages: "owner.packages",
   reviews: "owner.reviews",
+  // Yetkilendirme modülü: izin/özel saat onay kuyruğu ve takvim görünümü.
+  approvals: "owner.approvals",
+  specialWorkingHours: "owner.special_working_hours",
 } as const;
 
 export type OwnerPermission = (typeof OWNER_PERMISSIONS)[keyof typeof OWNER_PERMISSIONS];

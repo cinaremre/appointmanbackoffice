@@ -70,7 +70,11 @@ namespace Rezervise.Application.Features.Employees.Commands.RejectEmployeeSpecia
                     return Result<Guid>.Failure(
                         Error.Forbidden("Bu özel çalışma saatini reddetme yetkiniz yok."));
 
-                specialHour.Reject();
+                var rejectionReason = string.IsNullOrWhiteSpace(request.Reason)
+                    ? "Yönetici tarafından reddedildi"
+                    : request.Reason!;
+
+                specialHour.Reject(_currentUser.UserId.Value, rejectionReason);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return Result<Guid>.Success(specialHour.Id);

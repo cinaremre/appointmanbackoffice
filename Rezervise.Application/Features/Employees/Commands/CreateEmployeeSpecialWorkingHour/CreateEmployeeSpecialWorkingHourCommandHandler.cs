@@ -55,7 +55,16 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployeeSpecia
                     return Result<Guid>.Failure(
                         Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
 
-                if (!isManager && !(isSelf && employee.CanManageOwnSpecialWorkingHours))
+                // Kendi kaydi: CanEditOwnSpecialHours; baska calisanin kaydi:
+                // CanEditOthersSpecialHours. Isletme yoneticisi her zaman yetkilidir.
+                var specialHourPermissionDenied = !EmployeeAuthorizationHelper.HasPermission(
+                    employee,
+                    isManager,
+                    isSelf
+                        ? Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOwnSpecialHours
+                        : Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOthersSpecialHours);
+
+                if (specialHourPermissionDenied)
                     return Result<Guid>.Failure(
                         Error.Forbidden("Özel çalışma saati tanımlama yetkiniz yok."));
 
@@ -82,10 +91,10 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployeeSpecia
                 // Yönetici oluşturduysa doğrudan onaylıdır. Çalışan kendi
                 // kaydını oluşturduysa onay zorunluluğu bayrağına göre
                 // Pending veya Approved başlar.
-                if (isManager)
-                    specialHour.Approve(_currentUser.UserId.Value.ToString());
-                else if (employee.SpecialWorkingHourApprovalRequired)
-                    specialHour.SubmitForApproval();
+                // Yonetici olusturduysa onay sarti aranmaz; calisan kendi kaydini
+                // olusturduysa onay sarti ilgili bayraktan okunur.
+                var requiresApproval = !isManager && employee.SpecialWorkingHourApprovalRequired;
+                specialHour.Submit(requiresApproval, _currentUser.UserId.Value);
 
                 await _specialHourRepository.AddAsync(specialHour, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);

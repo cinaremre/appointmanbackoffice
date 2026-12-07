@@ -498,15 +498,19 @@ namespace Rezervise.BackOffice.Api.Controllers.Owner
         /// <summary>Çalışan yetkileri istek gövdesi.</summary>
         public sealed class OwnerEmployeePermissionsRequest
         {
-            public bool CanListEmployees { get; init; }
+            // Tum alanlar nullable: null birakilan alan mevcut degeri korur.
+            // Boylece eski istemciler yalnizca bildikleri alanlari gondererek
+            // diger yetkileri yanlislikla sifirlamaz.
 
-            public bool CanManageOwnWorkingHours { get; init; }
+            public bool? CanListEmployees { get; init; }
 
-            public bool CanManageOwnTimeOffs { get; init; }
+            public bool? CanManageOwnWorkingHours { get; init; }
 
-            public bool CanManageOwnSpecialWorkingHours { get; init; }
+            public bool? CanManageOwnTimeOffs { get; init; }
 
-            public bool SpecialWorkingHourApprovalRequired { get; init; }
+            public bool? CanManageOwnSpecialWorkingHours { get; init; }
+
+            public bool? SpecialWorkingHourApprovalRequired { get; init; }
 
             // Asagidaki alanlar null birakilirsa mevcut deger korunur; boylece
             // eski istemciler gonderim yapmadan uyumlu kalir.

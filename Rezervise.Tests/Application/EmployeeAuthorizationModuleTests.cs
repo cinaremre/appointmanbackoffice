@@ -365,6 +365,8 @@ public class EmployeeAuthorizationModuleTests
         var timeOff = CreateApprovedTimeOff(clock);
         var employee = CreateEmployee(userId: EmployeeUserId);
         employee.UpdateAuthorization(false, false, true, false, true);
+        // Kendi iznini duzenleme ayri bir bayraktir; CanManageOwnTimeOffs yetmez.
+        employee.SetPermission(EnumEmployeePermission.CanEditOwnLeaves, true);
 
         var handler = CreateUpdateHandler(clock, employee, timeOff,
             TestCurrentUserService.For(EmployeeUserId, "Employee"));
@@ -459,8 +461,9 @@ public class EmployeeAuthorizationModuleTests
             }
         }, CancellationToken.None);
 
+        // Yetki reddi 403 olarak doner (kimlik dogrulama basarili, izin yok).
         Assert.True(result.IsFailure);
-        Assert.Equal("UNAUTHORIZED", result.Error!.Code);
+        Assert.Equal("FORBIDDEN", result.Error!.Code);
     }
 
     // ===== HELPERS =====

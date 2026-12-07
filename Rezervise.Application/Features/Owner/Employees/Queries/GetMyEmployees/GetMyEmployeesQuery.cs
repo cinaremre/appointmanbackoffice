@@ -46,5 +46,22 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyEmployees
         public bool CanManageOwnSpecialWorkingHours { get; init; }
 
         public bool SpecialWorkingHourApprovalRequired { get; init; }
+
+        // Genisletilmis yetki matrisi (isletme yoneticisi tarafindan verilir).
+        public bool CanCreateEmployee { get; init; }
+
+        public bool CanCreateEmployeeAccount { get; init; }
+
+        public bool CanEditAllWorkingHours { get; init; }
+
+        public bool CanAddLeaveForOthers { get; init; }
+
+        public bool CanEditOthersLeaves { get; init; }
+
+        public bool CanEditOwnLeaves { get; init; }
+
+        public bool CanEditOthersSpecialHours { get; init; }
+
+        public bool RequireApprovalForOwnLeave { get; init; }
     }
 }

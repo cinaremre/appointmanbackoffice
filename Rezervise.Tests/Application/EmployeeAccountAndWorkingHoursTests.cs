@@ -357,8 +357,9 @@ public class EmployeeAccountAndWorkingHoursTests
             },
             CancellationToken.None);
 
+        // Yetki reddi 403 olarak doner (kimlik dogrulama basarili, izin yok).
         Assert.True(result.IsFailure);
-        Assert.Equal("UNAUTHORIZED", result.Error!.Code);
+        Assert.Equal("FORBIDDEN", result.Error!.Code);
     }
 
     // ===== Randevu müsaitliği çalışanın kendi çalışma saatini esas alır =====

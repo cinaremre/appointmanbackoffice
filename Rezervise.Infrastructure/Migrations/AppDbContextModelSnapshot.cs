@@ -1890,6 +1890,11 @@ namespace Rezervise.Infrastructure.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("CanEditOwnLeaves")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("CanListEmployees")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")

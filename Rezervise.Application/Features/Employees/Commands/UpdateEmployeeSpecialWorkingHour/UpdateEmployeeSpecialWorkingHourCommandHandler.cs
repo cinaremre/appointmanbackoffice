@@ -62,7 +62,16 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecia
                     return Result<Guid>.Failure(
                         Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
 
-                if (!isManager && !(isSelf && employee.CanManageOwnSpecialWorkingHours))
+                // Kendi kaydi: CanEditOwnSpecialHours; baska calisanin kaydi:
+                // CanEditOthersSpecialHours. Isletme yoneticisi her zaman yetkilidir.
+                var specialHourPermissionDenied = !EmployeeAuthorizationHelper.HasPermission(
+                    employee,
+                    isManager,
+                    isSelf
+                        ? Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOwnSpecialHours
+                        : Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOthersSpecialHours);
+
+                if (specialHourPermissionDenied)
                     return Result<Guid>.Failure(
                         Error.Forbidden("Özel çalışma saati güncelleme yetkiniz yok."));
 
@@ -86,12 +95,10 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecia
 
                 // Yönetici düzenlemesi onaylıdır; çalışan düzenlemesi onay
                 // zorunluluğuna göre yeniden onaya düşer veya serbest kalır.
-                if (isManager)
-                    specialHour.Approve(_currentUser.UserId.Value.ToString());
-                else if (employee.SpecialWorkingHourApprovalRequired)
-                    specialHour.SubmitForApproval();
-                else
-                    specialHour.Approve(_currentUser.UserId.Value.ToString());
+                // Yonetici duzenlemesi onayli kalir; calisan duzenlemesi onay
+                // sartina gore yeniden onaya duser veya serbest kalir.
+                var requiresApproval = !isManager && employee.SpecialWorkingHourApprovalRequired;
+                specialHour.Submit(requiresApproval, _currentUser.UserId.Value);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

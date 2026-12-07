@@ -81,7 +81,8 @@ namespace Rezervise.Application.Features.Employees.Commands.RejectTimeOff
                     return Result<Guid>.Failure(
                         Error.BusinessRule("Başlamış veya süresi geçmiş izin reddedilemez."));
 
-                timeOff.Reject();
+                // Gerekce zorunludur; komut gerekce tasimadigi icin sabit metin kullanilir.
+                timeOff.Reject(_currentUser.UserId.Value, "Yönetici tarafından reddedildi");
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

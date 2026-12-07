@@ -111,6 +111,10 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired()
                 .HasDefaultValue(false);
 
+            builder.Property(x => x.CanEditOwnLeaves)
+                .IsRequired()
+                .HasDefaultValue(false);
+
             // Izin onayi varsayilan olarak istenir; yonetici acikca kapatabilir.
             builder.Property(x => x.RequireApprovalForOwnLeave)
                 .IsRequired()

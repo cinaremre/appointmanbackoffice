@@ -11,6 +11,8 @@ const OwnerDashboardPage = lazy(() => import("../../features/owner/pages/OwnerDa
 const OwnerBusinessPage = lazy(() => import("../../features/owner/pages/OwnerBusinessPage").then((m) => ({ default: m.OwnerBusinessPage })));
 const OwnerServicesPage = lazy(() => import("../../features/owner/pages/OwnerServicesPage").then((m) => ({ default: m.OwnerServicesPage })));
 const OwnerEmployeesPage = lazy(() => import("../../features/owner/pages/OwnerEmployeesPage").then((m) => ({ default: m.OwnerEmployeesPage })));
+const OwnerApprovalsPage = lazy(() => import("../../features/owner/pages/OwnerApprovalsPage").then((m) => ({ default: m.OwnerApprovalsPage })));
+const OwnerSpecialWorkingHoursPage = lazy(() => import("../../features/owner/pages/OwnerSpecialWorkingHoursPage").then((m) => ({ default: m.OwnerSpecialWorkingHoursPage })));
 const OwnerAppointmentsPage = lazy(() => import("../../features/owner/pages/OwnerAppointmentsPage").then((m) => ({ default: m.OwnerAppointmentsPage })));
 const OwnerFinancePage = lazy(() => import("../../features/owner/pages/OwnerFinancePage").then((m) => ({ default: m.OwnerFinancePage })));
 const OwnerStockPage = lazy(() => import("../../features/owner/pages/OwnerStockPage").then((m) => ({ default: m.OwnerStockPage })));
@@ -42,6 +44,8 @@ export const router = createBrowserRouter([
       { path: "owner/business", element: <RequirePermission permission={OWNER_PERMISSIONS.business}><OwnerBusinessPage /></RequirePermission> },
       { path: "owner/services", element: <RequirePermission permission={OWNER_PERMISSIONS.services}><OwnerServicesPage /></RequirePermission> },
       { path: "owner/employees", element: <RequirePermission permission={OWNER_PERMISSIONS.employees}><OwnerEmployeesPage /></RequirePermission> },
+      { path: "owner/approvals", element: <RequirePermission permission={OWNER_PERMISSIONS.approvals}><OwnerApprovalsPage /></RequirePermission> },
+      { path: "owner/special-working-hours", element: <RequirePermission permission={OWNER_PERMISSIONS.specialWorkingHours}><OwnerSpecialWorkingHoursPage /></RequirePermission> },
       { path: "owner/appointments", element: <RequirePermission permission={OWNER_PERMISSIONS.appointments}><OwnerAppointmentsPage /></RequirePermission> },
       { path: "owner/finance", element: <RequirePermission permission={OWNER_PERMISSIONS.finance}><OwnerFinancePage /></RequirePermission> },
       { path: "owner/stock", element: <RequirePermission permission={OWNER_PERMISSIONS.stock}><OwnerStockPage /></RequirePermission> },

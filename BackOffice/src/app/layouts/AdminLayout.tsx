@@ -4,11 +4,13 @@ import AssessmentIcon from "@mui/icons-material/Assessment";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import BusinessIcon from "@mui/icons-material/Business";
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import CategoryIcon from "@mui/icons-material/Category";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import EventNoteIcon from "@mui/icons-material/EventNote";
+import FactCheckIcon from "@mui/icons-material/FactCheck";
 import GroupIcon from "@mui/icons-material/Group";
 import HistoryIcon from "@mui/icons-material/History";
 import Inventory2Icon from "@mui/icons-material/Inventory2";
@@ -84,6 +86,8 @@ const OWNER_MENU: MenuGroup[] = [
       { label: "İşletme Bilgileri", path: "/owner/business", permission: OWNER_PERMISSIONS.business, icon: <StorefrontIcon /> },
       { label: "Hizmetler", path: "/owner/services", permission: OWNER_PERMISSIONS.services, icon: <AppRegistrationIcon /> },
       { label: "Çalışanlar", path: "/owner/employees", permission: OWNER_PERMISSIONS.employees, icon: <GroupIcon /> },
+      { label: "Onaylar", path: "/owner/approvals", permission: OWNER_PERMISSIONS.approvals, icon: <FactCheckIcon /> },
+      { label: "Özel Çalışma Takvimi", path: "/owner/special-working-hours", permission: OWNER_PERMISSIONS.specialWorkingHours, icon: <CalendarMonthIcon /> },
       { label: "Randevular", path: "/owner/appointments", permission: OWNER_PERMISSIONS.appointments, icon: <EventNoteIcon /> },
     ],
   },

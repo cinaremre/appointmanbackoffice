@@ -12,22 +12,36 @@ namespace Rezervise.Application.Features.Employees.Commands.SetEmployeePermissio
         public Guid BusinessId { get; set; }
         public Guid EmployeeId { get; set; }
 
+        // Asagidaki alanlar null birakilirsa mevcut deger korunur; boylece
+        // kismi guncelleme geriye donuk uyumlu kalir ve gonderilmeyen
+        // yetkiler yanlislikla sifirlanmaz.
+
         /// <summary>Çalışan listesini görüntüleme yetkisi.</summary>
-        public bool CanListEmployees { get; set; }
+        public bool? CanListEmployees { get; set; }
 
         /// <summary>Kendi haftalık çalışma saatlerini düzenleme yetkisi.</summary>
-        public bool CanManageOwnWorkingHours { get; set; }
+        public bool? CanManageOwnWorkingHours { get; set; }
 
-        /// <summary>Kendi izinlerini düzenleme yetkisi.</summary>
-        public bool CanManageOwnTimeOffs { get; set; }
+        /// <summary>Kendi izin talebini oluşturma yetkisi.</summary>
+        public bool? CanManageOwnTimeOffs { get; set; }
+
+        /// <summary>
+        /// Kendi izin talebini oluşturma yetkisi (acik bayrak adi).
+        /// Gonderildiginde CanManageOwnTimeOffs ile ayni kalici bayragi
+        /// gunceller; boylece iki ad da geriye donuk uyumlu kalir.
+        /// </summary>
+        public bool? CanRequestOwnLeave { get; set; }
 
         /// <summary>Kendi özel çalışma saatlerini düzenleme yetkisi.</summary>
-        public bool CanManageOwnSpecialWorkingHours { get; set; }
+        public bool? CanManageOwnSpecialWorkingHours { get; set; }
 
         /// <summary>
         /// Çalışan kendi özel çalışma saatini değiştirdiğinde onay gereksin.
         /// </summary>
-        public bool SpecialWorkingHourApprovalRequired { get; set; }
+        public bool? SpecialWorkingHourApprovalRequired { get; set; }
+
+        /// <summary>Kendi izinlerini (oluşturulmuş kayıtları) düzenleme yetkisi.</summary>
+        public bool? CanEditOwnLeaves { get; set; }
 
         // Asagidaki alanlar null birakilirsa mevcut deger korunur; boylece
         // kismi guncelleme geriye donuk uyumlu kalir.

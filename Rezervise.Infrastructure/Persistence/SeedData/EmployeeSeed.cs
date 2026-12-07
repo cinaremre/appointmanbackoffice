@@ -94,31 +94,55 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             kaan.LinkToUser(kaanUser);
 
             // Yetkilendirme modülü seed senaryoları:
-            // - Hasan: tam self-servis (kendi çalışma saatleri, izinleri ve özel
-            //   saatleri serbestçe düzenleyebilir; özel saat onayı gerekmez).
-            // - Selin: kendi izinlerini ve özel saatlerini düzenleyebilir, ancak
-            //   özel saat değişikliği yönetici onayına düşer.
-            // - Kaan: yalnızca kendi izin talebini oluşturabilir; düzenleme yetkisi yok.
-            hasan.UpdateAuthorization(
+            // - Hasan: tam yetkili. Kendi işlerini onay beklemeden yapar.
+            // - Selin: kısıtlı. Listeleyebilir, kendi saat/izinlerini düzenleyebilir;
+            //   ancak kendi izin ve özel saat değişiklikleri onaya düşer.
+            // - Kaan: minimal. Yalnızca kendi izin talebini oluşturabilir; düzenleme
+            //   yetkisi yoktur ve talebi her zaman onaya düşer.
+            hasan.SetPermissions(
                 canListEmployees: true,
-                canManageOwnWorkingHours: true,
-                canManageOwnTimeOffs: true,
-                canManageOwnSpecialWorkingHours: true,
-                specialWorkingHourApprovalRequired: false);
+                canCreateEmployee: true,
+                canCreateEmployeeAccount: true,
+                canEditAllWorkingHours: true,
+                canEditOwnWorkingHours: true,
+                canAddLeaveForOthers: true,
+                canRequestOwnLeave: true,
+                canEditOthersLeaves: true,
+                canEditOwnLeaves: true,
+                canEditOthersSpecialHours: true,
+                canEditOwnSpecialHours: true,
+                requireApprovalForOwnLeave: false,
+                requireApprovalForOwnSpecialHours: false);
 
-            selin.UpdateAuthorization(
-                canListEmployees: false,
-                canManageOwnWorkingHours: false,
-                canManageOwnTimeOffs: true,
-                canManageOwnSpecialWorkingHours: true,
-                specialWorkingHourApprovalRequired: true);
+            selin.SetPermissions(
+                canListEmployees: true,
+                canCreateEmployee: false,
+                canCreateEmployeeAccount: false,
+                canEditAllWorkingHours: false,
+                canEditOwnWorkingHours: true,
+                canAddLeaveForOthers: false,
+                canRequestOwnLeave: true,
+                canEditOthersLeaves: false,
+                canEditOwnLeaves: true,
+                canEditOthersSpecialHours: false,
+                canEditOwnSpecialHours: true,
+                requireApprovalForOwnLeave: true,
+                requireApprovalForOwnSpecialHours: true);
 
-            kaan.UpdateAuthorization(
+            kaan.SetPermissions(
                 canListEmployees: false,
-                canManageOwnWorkingHours: false,
-                canManageOwnTimeOffs: false,
-                canManageOwnSpecialWorkingHours: false,
-                specialWorkingHourApprovalRequired: true);
+                canCreateEmployee: false,
+                canCreateEmployeeAccount: false,
+                canEditAllWorkingHours: false,
+                canEditOwnWorkingHours: false,
+                canAddLeaveForOthers: false,
+                canRequestOwnLeave: true,
+                canEditOthersLeaves: false,
+                canEditOwnLeaves: false,
+                canEditOthersSpecialHours: false,
+                canEditOwnSpecialHours: false,
+                requireApprovalForOwnLeave: true,
+                requireApprovalForOwnSpecialHours: true);
 
             await context.SaveChangesAsync();
 

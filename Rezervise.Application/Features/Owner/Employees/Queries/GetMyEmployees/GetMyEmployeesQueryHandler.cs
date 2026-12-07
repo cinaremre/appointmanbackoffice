@@ -76,7 +76,15 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyEmployees
                         CanManageOwnWorkingHours = e.CanManageOwnWorkingHours,
                         CanManageOwnTimeOffs = e.CanManageOwnTimeOffs,
                         CanManageOwnSpecialWorkingHours = e.CanManageOwnSpecialWorkingHours,
-                        SpecialWorkingHourApprovalRequired = e.SpecialWorkingHourApprovalRequired
+                        SpecialWorkingHourApprovalRequired = e.SpecialWorkingHourApprovalRequired,
+                        CanCreateEmployee = e.CanCreateEmployee,
+                        CanCreateEmployeeAccount = e.CanCreateEmployeeAccount,
+                        CanEditAllWorkingHours = e.CanEditAllWorkingHours,
+                        CanAddLeaveForOthers = e.CanAddLeaveForOthers,
+                        CanEditOthersLeaves = e.CanEditOthersLeaves,
+                        CanEditOwnLeaves = e.CanEditOwnLeaves,
+                        CanEditOthersSpecialHours = e.CanEditOthersSpecialHours,
+                        RequireApprovalForOwnLeave = e.RequireApprovalForOwnLeave
                     })
                     .ToList();
 

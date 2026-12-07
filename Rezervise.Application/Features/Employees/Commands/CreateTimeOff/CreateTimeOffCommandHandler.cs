@@ -55,18 +55,18 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateTimeOff
                     return Result<Guid>.Failure(
                         Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
 
-                // Kendi adina izin: CanRequestOwnLeave. Baska calisan adina izin:
-                // CanAddLeaveForOthers. Isletme yoneticisi her ikisinde de yetkilidir.
-                var permissionError = isSelf
-                    ? EmployeeAuthorizationHelper.EnsurePermission(
-                        employee, isManager, EnumEmployeePermission.CanRequestOwnLeave,
-                        "Kendi izin talebinizi oluşturma yetkiniz yok.")
-                    : EmployeeAuthorizationHelper.EnsurePermission(
+                // Kendi adina izin talebi her calisan icin serbesttir; talep
+                // onay sartina gore yoneticiye duser. Baska calisan adina izin
+                // icin CanAddLeaveForOthers gerekir (yonetici her zaman yetkili).
+                if (!isSelf)
+                {
+                    var permissionError = EmployeeAuthorizationHelper.EnsurePermission(
                         employee, isManager, EnumEmployeePermission.CanAddLeaveForOthers,
                         "Bu çalışan adına izin oluşturma yetkiniz yok.");
 
-                if (permissionError is not null)
-                    return Result<Guid>.Failure(permissionError);
+                    if (permissionError is not null)
+                        return Result<Guid>.Failure(permissionError);
+                }
 
                 var (start, end) = Normalize(request.StartDate, request.EndDate, request.IsFullDay);
 

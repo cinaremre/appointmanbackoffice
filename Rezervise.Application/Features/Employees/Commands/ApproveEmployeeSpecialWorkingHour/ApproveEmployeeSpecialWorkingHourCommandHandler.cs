@@ -70,7 +70,7 @@ namespace Rezervise.Application.Features.Employees.Commands.ApproveEmployeeSpeci
                     return Result<Guid>.Failure(
                         Error.Forbidden("Bu özel çalışma saatini onaylama yetkiniz yok."));
 
-                specialHour.Approve(_currentUser.UserId.Value.ToString());
+                specialHour.Approve(_currentUser.UserId.Value);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return Result<Guid>.Success(specialHour.Id);

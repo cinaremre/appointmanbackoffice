@@ -22,6 +22,7 @@ using Rezervise.Application.Features.Employees.Commands.UpdateTimeOff;
 using Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeAccount;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeById;
+using Rezervise.Application.Features.Employees.Queries.GetEmployeePermissions;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeSpecialWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeesByBusiness;
@@ -228,6 +229,28 @@ namespace Rezervise.Api.Controllers
         /// <summary>
         /// İşletmeye göre çalışanları getirir.
         /// </summary>
+        /// <summary>
+        /// Çalışanın yetki matrisini döndürür. Çalışan kendi yetkilerini her
+        /// zaman görebilir; başka çalışanın yetkileri için işletme yöneticisi
+        /// veya çalışan listeleme yetkisi gerekir.
+        /// </summary>
+        [HttpGet("{id}/permissions")]
+        [ProducesResponseType(typeof(Result<EmployeePermissionsDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<EmployeePermissionsDto>), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(Result<EmployeePermissionsDto>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetPermissions(Guid id)
+        {
+            var result = await _mediator.Send(new GetEmployeePermissionsQuery { EmployeeId = id });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            return NotFound(result);
+        }
+
         [HttpGet("business/{businessId}")]
         [ProducesResponseType(typeof(Result<List<EmployeeDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<List<EmployeeDto>>), StatusCodes.Status404NotFound)]

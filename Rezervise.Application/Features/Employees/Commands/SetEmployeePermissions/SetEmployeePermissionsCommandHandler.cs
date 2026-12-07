@@ -75,15 +75,16 @@ namespace Rezervise.Application.Features.Employees.Commands.SetEmployeePermissio
                     $"\"canManageOwnSpecialWorkingHours\":{employee.CanManageOwnSpecialWorkingHours.ToString().ToLowerInvariant()}," +
                     $"\"specialWorkingHourApprovalRequired\":{employee.SpecialWorkingHourApprovalRequired.ToString().ToLowerInvariant()}}}";
 
-                employee.UpdateAuthorization(
-                    request.CanListEmployees,
-                    request.CanManageOwnWorkingHours,
-                    request.CanManageOwnTimeOffs,
-                    request.CanManageOwnSpecialWorkingHours,
-                    request.SpecialWorkingHourApprovalRequired);
-
-                // Yeni yetki bayraklari yalnizca gonderildiginde uygulanir;
-                // null birakilan alanlar mevcut degeri korur (kismi guncelleme).
+                // Tum bayraklar yalnizca gonderildiginde uygulanir; null birakilan
+                // alanlar mevcut degeri korur (kismi guncelleme, geriye donuk uyumlu).
+                ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanListEmployees, request.CanListEmployees);
+                ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanEditOwnWorkingHours, request.CanManageOwnWorkingHours);
+                ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanRequestOwnLeave, request.CanManageOwnTimeOffs);
+                // Acik bayrak adi (CanRequestOwnLeave) gonderildiginde ayni kalici
+                // bayragi ezer; eski istemciler bozulmaz.
+                ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanRequestOwnLeave, request.CanRequestOwnLeave);
+                ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanEditOwnLeaves, request.CanEditOwnLeaves);
+                ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanEditOwnSpecialHours, request.CanManageOwnSpecialWorkingHours);
                 ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanCreateEmployee, request.CanCreateEmployee);
                 ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanCreateEmployeeAccount, request.CanCreateEmployeeAccount);
                 ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanEditAllWorkingHours, request.CanEditAllWorkingHours);
@@ -91,17 +92,28 @@ namespace Rezervise.Application.Features.Employees.Commands.SetEmployeePermissio
                 ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanEditOthersLeaves, request.CanEditOthersLeaves);
                 ApplyOptionalPermission(employee, Domain.Enums.EnumEmployeePermission.CanEditOthersSpecialHours, request.CanEditOthersSpecialHours);
 
+                if (request.SpecialWorkingHourApprovalRequired.HasValue)
+                    employee.SetSpecialWorkingHourApprovalRequired(request.SpecialWorkingHourApprovalRequired.Value);
+
                 if (request.RequireApprovalForOwnLeave.HasValue)
                     employee.SetOwnLeaveApprovalRequired(request.RequireApprovalForOwnLeave.Value);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 var newValues =
-                    $"{{\"canListEmployees\":{request.CanListEmployees.ToString().ToLowerInvariant()}," +
-                    $"\"canManageOwnWorkingHours\":{request.CanManageOwnWorkingHours.ToString().ToLowerInvariant()}," +
-                    $"\"canManageOwnTimeOffs\":{request.CanManageOwnTimeOffs.ToString().ToLowerInvariant()}," +
-                    $"\"canManageOwnSpecialWorkingHours\":{request.CanManageOwnSpecialWorkingHours.ToString().ToLowerInvariant()}," +
-                    $"\"specialWorkingHourApprovalRequired\":{request.SpecialWorkingHourApprovalRequired.ToString().ToLowerInvariant()}}}";
+                    $"{{\"canListEmployees\":{employee.CanListEmployees.ToString().ToLowerInvariant()}," +
+                    $"\"canManageOwnWorkingHours\":{employee.CanManageOwnWorkingHours.ToString().ToLowerInvariant()}," +
+                    $"\"canManageOwnTimeOffs\":{employee.CanManageOwnTimeOffs.ToString().ToLowerInvariant()}," +
+                    $"\"canEditOwnLeaves\":{employee.CanEditOwnLeaves.ToString().ToLowerInvariant()}," +
+                    $"\"canManageOwnSpecialWorkingHours\":{employee.CanManageOwnSpecialWorkingHours.ToString().ToLowerInvariant()}," +
+                    $"\"specialWorkingHourApprovalRequired\":{employee.SpecialWorkingHourApprovalRequired.ToString().ToLowerInvariant()}," +
+                    $"\"canCreateEmployee\":{employee.CanCreateEmployee.ToString().ToLowerInvariant()}," +
+                    $"\"canCreateEmployeeAccount\":{employee.CanCreateEmployeeAccount.ToString().ToLowerInvariant()}," +
+                    $"\"canEditAllWorkingHours\":{employee.CanEditAllWorkingHours.ToString().ToLowerInvariant()}," +
+                    $"\"canAddLeaveForOthers\":{employee.CanAddLeaveForOthers.ToString().ToLowerInvariant()}," +
+                    $"\"canEditOthersLeaves\":{employee.CanEditOthersLeaves.ToString().ToLowerInvariant()}," +
+                    $"\"canEditOthersSpecialHours\":{employee.CanEditOthersSpecialHours.ToString().ToLowerInvariant()}," +
+                    $"\"requireApprovalForOwnLeave\":{employee.RequireApprovalForOwnLeave.ToString().ToLowerInvariant()}}}";
 
                 await _auditSink.RecordAsync(
                     _currentUser.UserId.Value,

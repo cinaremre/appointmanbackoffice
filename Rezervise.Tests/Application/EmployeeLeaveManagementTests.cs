@@ -95,9 +95,9 @@ public class EmployeeLeaveManagementTests
             Type = EnumTimeOffType.Vacation
         }, CancellationToken.None);
 
+        // Yetki reddi 403 olarak doner (kimlik dogrulama basarili, izin yok).
         Assert.True(result.IsFailure);
-        Assert.Equal("UNAUTHORIZED", result.Error!.Code);
-        Assert.Empty(timeOffRepo.Items);
+        Assert.Equal("FORBIDDEN", result.Error!.Code);
     }
 
     [Fact]

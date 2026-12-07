@@ -257,6 +257,10 @@ namespace Rezervise.Domain.Entities
             RejectionReason = reason.Trim();
             ApprovedBy = null;
             UpdatedAt = DateTime.UtcNow;
+
+            // Reddedilen izin kaydi müsaitlik hesabindan dusurulur; gecmis
+            // kayit olarak korunur (soft delete) ve denetimde gorunur.
+            SoftDelete();
         }
 
         /// <summary>

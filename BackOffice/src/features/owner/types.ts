@@ -123,8 +123,29 @@ export interface OwnerTimeOffListItem {
   reason?: string | null;
 }
 
-// === Finans ===
+/**
+ * GET /owner/businesses/{id}/special-working-hours öğesi: işletmenin tüm
+ * çalışanlarının tarihe özel çalışma saatleri (BusinessSpecialWorkingHourDto).
+ * Onay bekleyen kayıtlar da döner; takvimde rozetli gösterilir.
+ */
+export interface OwnerBusinessSpecialWorkingHourListItem {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  date: string;
+  /** "HH:mm:ss" biçiminde TimeSpan. */
+  startTime: string;
+  /** "HH:mm:ss" biçiminde TimeSpan. */
+  endTime: string;
+  breakStartTime?: string | null;
+  breakEndTime?: string | null;
+  isClosed: boolean;
+  /** EnumApprovalStatus: 0=Pending, 1=Approved, 2=Rejected. */
+  status: number;
+  approvedBy?: string | null;
+}
 
+// === Finans ===
 /**
  * GET /owner/businesses/{id}/finance/sales öğesi. Owner satış ucu liste-only
  * sade DTO döndürür; toplam kolonu gerekiyorsa sonradan eklenir.
@@ -250,6 +271,18 @@ export const TIME_OFF_STATUS_OPTIONS: ReadonlyArray<{ value: string; label: stri
   { value: "1", label: "Onaylandı" },
   { value: "2", label: "Reddedildi" },
 ];
+
+/** EnumApprovalStatus: 0=Pending, 1=Approved, 2=Rejected (özel saat onayı). */
+export const APPROVAL_STATUS_LABELS: Record<number, string> = {
+  0: "Beklemede",
+  1: "Onaylandı",
+  2: "Reddedildi",
+};
+
+/** Özel çalışma saati onay durumu etiketi (0-2). */
+export function approvalStatusLabel(raw: number | string | null | undefined): string {
+  return ownerLabelFor(raw, APPROVAL_STATUS_LABELS);
+}
 
 /** EnumSaleStatus: 0=Pending, 1=Completed, 2=Cancelled, 3=Refunded. */
 export const SALE_STATUS_LABELS: Record<number, string> = {
