@@ -31,8 +31,29 @@ namespace Rezervise.Domain.Entities
 
         public string? ApprovedBy { get; private set; }
 
+        /// <summary>
+        /// Kayıt oluşturulurken/düzenlenirken yönetici onayı gerekip gerekmediği.
+        /// İşletme yöneticisinin yetki ayarında seçtiği değer burada saklanır.
+        /// </summary>
+        public bool RequiresApproval { get; private set; }
+
+        /// <summary>Talebi oluşturan kullanıcı (çalışan veya yönetici).</summary>
+        public Guid? RequestedByUserId { get; private set; }
+
+        /// <summary>Talebi inceleyen (onaylayan/reddeden) yönetici.</summary>
+        public Guid? ReviewedByUserId { get; private set; }
+
+        /// <summary>Talebin incelenme zamanı.</summary>
+        public DateTime? ReviewedAt { get; private set; }
+
+        /// <summary>Reddetme gerekçesi (yalnızca Rejected durumunda dolu).</summary>
+        public string? RejectionReason { get; private set; }
+
         /// <summary>Geriye dönük uyumluluk: onaylı ise true.</summary>
         public bool IsApproved => Status == EnumTimeOffStatus.Approved;
+
+        /// <summary>İzin onay bekliyor mu?</summary>
+        public bool IsPending => Status == EnumTimeOffStatus.Pending;
 
         private EmployeeTimeOff() { }
 
@@ -128,6 +149,184 @@ namespace Rezervise.Domain.Entities
             IsFullDay = isFullDay;
             Type = type;
             Reason = reason;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Onaylı veya onay bekleyen izni yeniden onaya düşürür. Çalışan kendi
+        /// iznini düzenlediğinde çağrılır; işletme sahibi düzenlemesinde
+        /// kullanılmaz (sahip düzenlemesi onaylı kalır).
+        /// </summary>
+        public void ResetToPending()
+        {
+            if (Status == EnumTimeOffStatus.Cancelled || Status == EnumTimeOffStatus.Rejected)
+                throw new DomainException("İptal edilmiş veya reddedilmiş izin onaya gönderilemez.");
+
+            Status = EnumTimeOffStatus.Pending;
+            ApprovedBy = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// İşletme sahibinin düzenlemesi sonrası izni onaylı duruma getirir.
+        /// Zaten onaylıysa onaylayan bilgisini günceller.
+        /// </summary>
+        public void MarkApproved(string approvedBy)
+        {
+            if (Status == EnumTimeOffStatus.Cancelled || Status == EnumTimeOffStatus.Rejected)
+                throw new DomainException("İptal edilmiş veya reddedilmiş izin onaylanamaz.");
+
+            Status = EnumTimeOffStatus.Approved;
+            ApprovedBy = approvedBy;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // ===== ONAY AKISI =====
+        // Asagidaki metotlar izin talebinin yasam dongusunu yonetir. Kural:
+        // yonetici onayi gerekiyorsa Pending, gerekmiyorsa dogrudan Approved.
+
+        /// <summary>
+        /// Talebi onay akisina sokar. <paramref name="requiresApproval"/> false ise
+        /// kayit dogrudan onayli kabul edilir (isletme sahibinin islemi gibi).
+        /// </summary>
+        /// <param name="requiresApproval">Isletme yoneticisinin belirledigi onay sarti.</param>
+        /// <param name="requestedByUserId">Talebi olusturan kullanici kimligi.</param>
+        /// <exception cref="DomainException">Iptal/reddedilmis kayit yeniden gonderilirse.</exception>
+        public void Submit(bool requiresApproval, Guid? requestedByUserId)
+        {
+            if (Status == EnumTimeOffStatus.Cancelled || Status == EnumTimeOffStatus.Rejected)
+                throw new DomainException("İptal edilmiş veya reddedilmiş izin onaya gönderilemez.");
+
+            RequiresApproval = requiresApproval;
+            RequestedByUserId = requestedByUserId;
+            ReviewedByUserId = null;
+            ReviewedAt = null;
+            RejectionReason = null;
+
+            if (requiresApproval)
+            {
+                Status = EnumTimeOffStatus.Pending;
+                ApprovedBy = null;
+            }
+            else
+            {
+                // Onay sarti yok: talep dogrudan onayli sayilir.
+                Status = EnumTimeOffStatus.Approved;
+                ApprovedBy = requestedByUserId?.ToString();
+            }
+
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Onay bekleyen talebi onaylar ve inceleyen yoneticiyi kaydeder.
+        /// Yalnizca Pending durumunda gecerlidir.
+        /// </summary>
+        /// <param name="reviewerUserId">Onaylayan yoneticinin kullanici kimligi.</param>
+        /// <exception cref="DomainException">Durum Pending degilse.</exception>
+        public void Approve(Guid reviewerUserId)
+        {
+            if (Status != EnumTimeOffStatus.Pending)
+                throw new DomainException("TimeOff.InvalidStatusTransition");
+
+            Status = EnumTimeOffStatus.Approved;
+            ApprovedBy = reviewerUserId.ToString();
+            ReviewedByUserId = reviewerUserId;
+            ReviewedAt = DateTime.UtcNow;
+            RejectionReason = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Onay bekleyen talebi gerekceyle reddeder.
+        /// </summary>
+        /// <param name="reviewerUserId">Reddeden yoneticinin kullanici kimligi.</param>
+        /// <param name="reason">Reddetme gerekcesi; bos olamaz.</param>
+        /// <exception cref="DomainException">Durum Pending degilse veya gerekce bossa.</exception>
+        public void Reject(Guid reviewerUserId, string reason)
+        {
+            if (Status != EnumTimeOffStatus.Pending)
+                throw new DomainException("TimeOff.InvalidStatusTransition");
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new DomainException("TimeOff.RejectionReasonRequired");
+
+            Status = EnumTimeOffStatus.Rejected;
+            ReviewedByUserId = reviewerUserId;
+            ReviewedAt = DateTime.UtcNow;
+            RejectionReason = reason.Trim();
+            ApprovedBy = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Talebi iptal eder. Onayli kayit da iptal edilebilir.
+        /// </summary>
+        /// <param name="actorUserId">Iptal eden kullanicinin kimligi.</param>
+        public void Cancel(Guid actorUserId)
+        {
+            if (Status == EnumTimeOffStatus.Cancelled)
+                return;
+
+            Status = EnumTimeOffStatus.Cancelled;
+            ApprovedBy = null;
+            ReviewedByUserId = actorUserId;
+            ReviewedAt = DateTime.UtcNow;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Talebi duzenler ve onay durumunu kurala gore yeniden belirler.
+        /// Onayli kayit: isletme sahibi duzenlerse onayli kalir, calisan
+        /// duzenlerse tekrar onaya duser. Onay bekleyen kayit beklemede kalir.
+        /// </summary>
+        /// <param name="startDate">Yeni baslangic.</param>
+        /// <param name="endDate">Yeni bitis.</param>
+        /// <param name="isFullDay">Tam gun mu.</param>
+        /// <param name="type">Izin turu.</param>
+        /// <param name="reason">Sebep.</param>
+        /// <param name="actorIsOwner">Duzenleyen isletme sahibi mi.</param>
+        /// <param name="editorUserId">Duzenleyen kullanici kimligi.</param>
+        /// <exception cref="DomainException">Tarih araligi veya sebep gecersizse.</exception>
+        public void Update(
+            DateTime startDate,
+            DateTime endDate,
+            bool isFullDay,
+            EnumTimeOffType type,
+            string? reason,
+            bool actorIsOwner,
+            Guid editorUserId)
+        {
+            if (startDate >= endDate)
+                throw new DomainException("Başlangıç tarihi bitiş tarihinden önce olmalıdır.");
+
+            if (reason != null && reason.Length > 500)
+                throw new DomainException("Sebep 500 karakterden uzun olamaz.");
+
+            StartDate = startDate;
+            EndDate = endDate;
+            IsFullDay = isFullDay;
+            Type = type;
+            Reason = reason;
+
+            if (Status == EnumTimeOffStatus.Approved)
+            {
+                if (actorIsOwner)
+                {
+                    // Isletme sahibinin duzenlemesi onay gerektirmez.
+                    ReviewedByUserId = editorUserId;
+                    ReviewedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    // Calisanin duzenlemesi onayli kaydi tekrar onaya dusurur.
+                    Status = EnumTimeOffStatus.Pending;
+                    ApprovedBy = null;
+                    ReviewedByUserId = null;
+                    ReviewedAt = null;
+                }
+            }
+
             UpdatedAt = DateTime.UtcNow;
         }
 

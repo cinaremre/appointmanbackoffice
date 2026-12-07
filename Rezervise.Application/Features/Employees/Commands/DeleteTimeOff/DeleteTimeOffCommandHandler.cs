@@ -53,7 +53,11 @@ namespace Rezervise.Application.Features.Employees.Commands.DeleteTimeOff
                     return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
 
                 var isManager = CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId);
-                var isSelf = employee.UserId == _currentUser.UserId.Value;
+                var isSelf = employee.IsSelf(_currentUser.UserId.Value);
+
+                if (request.BusinessId.HasValue && request.BusinessId.Value != employee.BusinessId)
+                    return Result<Guid>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
 
                 if (!isManager && !isSelf)
                     return Result<Guid>.Failure(Error.Unauthorized("Bu izni silme yetkiniz yok."));

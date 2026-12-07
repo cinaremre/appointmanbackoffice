@@ -2,6 +2,7 @@ using Rezervise.Application.Common.Authorization;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
+using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
 using Rezervise.Domain.Interfaces;
 using MediatR;
@@ -47,11 +48,25 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateTimeOff
                 if (business is null)
                     return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
 
-                var isManager = CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId);
-                var isSelf = employee.UserId == callerId;
+                var isManager = EmployeeAuthorizationHelper.IsBusinessManager(_currentUser, business.OwnerId);
+                var isSelf = employee.IsSelf(callerId);
 
-                if (!isManager && !isSelf)
-                    return Result<Guid>.Failure(Error.Unauthorized("Bu çalışana izin ekleme yetkiniz yok."));
+                if (request.BusinessId.HasValue && request.BusinessId.Value != employee.BusinessId)
+                    return Result<Guid>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
+
+                // Kendi adina izin: CanRequestOwnLeave. Baska calisan adina izin:
+                // CanAddLeaveForOthers. Isletme yoneticisi her ikisinde de yetkilidir.
+                var permissionError = isSelf
+                    ? EmployeeAuthorizationHelper.EnsurePermission(
+                        employee, isManager, EnumEmployeePermission.CanRequestOwnLeave,
+                        "Kendi izin talebinizi oluşturma yetkiniz yok.")
+                    : EmployeeAuthorizationHelper.EnsurePermission(
+                        employee, isManager, EnumEmployeePermission.CanAddLeaveForOthers,
+                        "Bu çalışan adına izin oluşturma yetkiniz yok.");
+
+                if (permissionError is not null)
+                    return Result<Guid>.Failure(permissionError);
 
                 var (start, end) = Normalize(request.StartDate, request.EndDate, request.IsFullDay);
 
@@ -76,6 +91,13 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateTimeOff
                     request.Type,
                     callerId,
                     request.Reason);
+
+                // Isletme yoneticisinin veya baska calisan adina yetkili bir
+                // kullanicinin olusturdugu izin dogrudan onaylidir. Calisan kendi
+                // adina olusturdugunda onay sarti ilgili bayraktan okunur.
+                var actingForSelf = isSelf && !isManager;
+                var requiresApproval = actingForSelf && employee.RequireApprovalForOwnLeave;
+                timeOff.Submit(requiresApproval, callerId);
 
                 await _timeOffRepository.AddAsync(timeOff, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -48,6 +48,24 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired(false)
                 .HasMaxLength(100);
 
+            // Onay akisi alanlari: talep kimligi ve inceleme izleri.
+            builder.Property(x => x.RequiresApproval)
+                .IsRequired()
+                .HasDefaultValue(true);
+
+            builder.Property(x => x.RequestedByUserId)
+                .IsRequired(false);
+
+            builder.Property(x => x.ReviewedByUserId)
+                .IsRequired(false);
+
+            builder.Property(x => x.ReviewedAt)
+                .IsRequired(false);
+
+            builder.Property(x => x.RejectionReason)
+                .IsRequired(false)
+                .HasMaxLength(500);
+
             builder.HasOne(x => x.Employee)
                 .WithMany(x => x.TimeOffs)
                 .HasForeignKey(x => x.EmployeeId)

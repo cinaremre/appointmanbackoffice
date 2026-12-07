@@ -48,6 +48,11 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeeById
                     IsActive = employee.IsActive,
                     IsAvailableForBooking = employee.IsAvailableForBooking,
                     DisplayOrder = employee.DisplayOrder,
+                    CanListEmployees = employee.CanListEmployees,
+                    CanManageOwnWorkingHours = employee.CanManageOwnWorkingHours,
+                    CanManageOwnTimeOffs = employee.CanManageOwnTimeOffs,
+                    CanManageOwnSpecialWorkingHours = employee.CanManageOwnSpecialWorkingHours,
+                    SpecialWorkingHourApprovalRequired = employee.SpecialWorkingHourApprovalRequired,
                     CreatedAt = employee.CreatedAt,
                     FullName = employee.GetFullName(),
                     DisplayName = employee.GetDisplayName()

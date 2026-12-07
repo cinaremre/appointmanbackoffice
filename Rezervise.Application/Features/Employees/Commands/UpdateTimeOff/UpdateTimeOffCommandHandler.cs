@@ -53,20 +53,36 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateTimeOff
                 if (business is null)
                     return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
 
-                var isManager = CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId);
-                var isSelf = employee.UserId == _currentUser.UserId.Value;
+                var isManager = EmployeeAuthorizationHelper.IsBusinessManager(_currentUser, business.OwnerId);
+                var isSelf = employee.IsSelf(_currentUser.UserId.Value);
 
-                if (!isManager && !isSelf)
-                    return Result<Guid>.Failure(Error.Unauthorized("Bu izni düzenleme yetkiniz yok."));
+                if (request.BusinessId.HasValue && request.BusinessId.Value != employee.BusinessId)
+                    return Result<Guid>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
+
+                // Kendi izni: CanEditOwnLeaves. Başka çalışanın izni: CanEditOthersLeaves.
+                // İşletme yöneticisi her ikisinde de yetkilidir.
+                var permissionError = isSelf
+                    ? EmployeeAuthorizationHelper.EnsurePermission(
+                        employee, isManager, EnumEmployeePermission.CanEditOwnLeaves,
+                        "Kendi izinlerinizi düzenleme yetkiniz yok.")
+                    : EmployeeAuthorizationHelper.EnsurePermission(
+                        employee, isManager, EnumEmployeePermission.CanEditOthersLeaves,
+                        "Bu çalışanın izinlerini düzenleme yetkiniz yok.");
+
+                if (permissionError is not null)
+                    return Result<Guid>.Failure(permissionError);
 
                 var now = _dateTimeService.ToBusinessLocalTime(_dateTimeService.UtcNow);
 
-                // Başlamış veya onaylanmış izin düzenlenemez.
+                // Başlamış izin düzenlenemez.
                 if (now >= timeOff.StartDate)
                     return Result<Guid>.Failure(Error.BusinessRule("Başlamış izin düzenlenemez."));
 
-                if (timeOff.Status != EnumTimeOffStatus.Pending)
-                    return Result<Guid>.Failure(Error.BusinessRule("Yalnızca onay bekleyen izinler düzenlenebilir."));
+                // İptal/reddedilmiş kayıtlar düzenlenemez.
+                if (timeOff.Status != EnumTimeOffStatus.Pending &&
+                    timeOff.Status != EnumTimeOffStatus.Approved)
+                    return Result<Guid>.Failure(Error.BusinessRule("Bu izin düzenlenemez."));
 
                 var (start, end) = CreateTimeOff.CreateTimeOffCommandHandler.Normalize(
                     request.StartDate, request.EndDate, request.IsFullDay);
@@ -90,7 +106,16 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateTimeOff
                 if (overlapping.Count > 0)
                     return Result<Guid>.Failure(Error.Conflict("Bu tarih aralığında zaten izin var."));
 
-                timeOff.Update(start, end, request.IsFullDay, request.Type, request.Reason);
+                // Durum geçişi domain'de yönetilir: onaylı kaydı işletme sahibi
+                // düzenlerse onaylı kalır, çalışan düzenlerse tekrar onaya düşer.
+                timeOff.Update(
+                    start,
+                    end,
+                    request.IsFullDay,
+                    request.Type,
+                    request.Reason,
+                    isManager,
+                    _currentUser.UserId.Value);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

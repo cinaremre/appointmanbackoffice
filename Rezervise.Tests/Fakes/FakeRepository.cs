@@ -43,6 +43,11 @@ public sealed class FakeRepository<T> : IRepository<T> where T : class, IAggrega
         return Task.FromResult<IReadOnlyList<T>>(_items.Where(predicate.Compile()).ToList());
     }
 
+    public Task<IReadOnlyList<T>> FindIgnoringFiltersAsync(
+        Expression<Func<T, bool>> predicate,
+        CancellationToken cancellationToken = default)
+        => FindAsync(predicate, cancellationToken);
+
     public Task<IReadOnlyList<T>> FindWithIncludesAsync(
         Expression<Func<T, bool>> predicate,
         string[] includes,

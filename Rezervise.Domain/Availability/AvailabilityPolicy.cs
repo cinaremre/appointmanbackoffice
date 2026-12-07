@@ -87,7 +87,9 @@ namespace Rezervise.Domain.Availability
             if (businessWeekly is not null && businessWeekly.IsClosed)
                 return null;
 
-            if (overrideHour is not null)
+            // Onay bekleyen çalışan kaydı müsaitliği değiştirmez; normal
+            // haftalık takvim geçerli olur.
+            if (overrideHour is not null && overrideHour.IsApproved)
             {
                 if (overrideHour.IsClosed)
                     return null;

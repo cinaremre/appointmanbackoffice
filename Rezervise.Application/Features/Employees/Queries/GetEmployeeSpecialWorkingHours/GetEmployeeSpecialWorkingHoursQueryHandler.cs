@@ -39,6 +39,11 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeeSpecialWor
                     return Result<List<EmployeeSpecialWorkingHourDto>>.Failure(
                         Error.NotFound("Çalışan", request.EmployeeId.ToString()));
 
+                // Yönetici ucundan gelen işletme kapsamı doğrulanır.
+                if (request.BusinessId.HasValue && employee.BusinessId != request.BusinessId.Value)
+                    return Result<List<EmployeeSpecialWorkingHourDto>>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
+
                 var business = await _businessRepository.GetByIdAsync(employee.BusinessId, cancellationToken);
                 if (business is null)
                     return Result<List<EmployeeSpecialWorkingHourDto>>.Failure(
@@ -74,7 +79,9 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeeSpecialWor
                         EndTime = x.EndTime,
                         BreakStartTime = x.BreakStartTime,
                         BreakEndTime = x.BreakEndTime,
-                        IsClosed = x.IsClosed
+                        IsClosed = x.IsClosed,
+                        Status = x.Status,
+                        ApprovedBy = x.ApprovedBy
                     })
                     .ToList();
 

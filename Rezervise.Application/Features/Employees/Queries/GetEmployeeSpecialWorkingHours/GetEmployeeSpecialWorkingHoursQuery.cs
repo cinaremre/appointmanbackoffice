@@ -12,6 +12,13 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeeSpecialWor
         : IRequest<Result<List<EmployeeSpecialWorkingHourDto>>>
     {
         public Guid EmployeeId { get; set; }
+
+        /// <summary>
+        /// Yönetici uçlarından çağrıldığında yol üzerindeki işletme kimliği.
+        /// Doluysa çalışanın bu işletmeye ait olduğu doğrulanır.
+        /// </summary>
+        public Guid? BusinessId { get; set; }
+
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
     }

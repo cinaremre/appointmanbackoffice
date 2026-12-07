@@ -1,3 +1,4 @@
+using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
 
 namespace Rezervise.Domain.Entities
@@ -28,6 +29,41 @@ namespace Rezervise.Domain.Entities
 
         public bool IsClosed { get; private set; }
 
+        /// <summary>
+        /// Kaydın onay durumu. Yönetici tarafından oluşturulan kayıtlar
+        /// doğrudan onaylıdır; çalışanın kendi oluşturduğu kayıtlar yönetici
+        /// onayı gerektiğinde <see cref="EnumApprovalStatus.Pending"/> başlar
+        /// ve onaylanana kadar müsaitlik hesabına dahil edilmez.
+        /// </summary>
+        public EnumApprovalStatus Status { get; private set; }
+
+        /// <summary>Onaylayan yöneticinin kullanıcı kimliği.</summary>
+        public string? ApprovedBy { get; private set; }
+
+        /// <summary>
+        /// Kayıt oluşturulurken/düzenlenirken yönetici onayı gerekip gerekmediği.
+        /// İşletme yöneticisinin yetki ayarında seçtiği değer burada saklanır.
+        /// </summary>
+        public bool RequiresApproval { get; private set; }
+
+        /// <summary>Talebi oluşturan kullanıcı (çalışan veya yönetici).</summary>
+        public Guid? RequestedByUserId { get; private set; }
+
+        /// <summary>Talebi inceleyen (onaylayan/reddeden) yönetici.</summary>
+        public Guid? ReviewedByUserId { get; private set; }
+
+        /// <summary>Talebin incelenme zamanı.</summary>
+        public DateTime? ReviewedAt { get; private set; }
+
+        /// <summary>Reddetme gerekçesi (yalnızca Rejected durumunda dolu).</summary>
+        public string? RejectionReason { get; private set; }
+
+        /// <summary>Kayıt müsaitlik hesabında kullanılabilir mi?</summary>
+        public bool IsApproved => Status == EnumApprovalStatus.Approved;
+
+        /// <summary>Kayıt yönetici onayı bekliyor mu?</summary>
+        public bool IsPending => Status == EnumApprovalStatus.Pending;
+
         private EmployeeSpecialWorkingHour() { }
 
         public EmployeeSpecialWorkingHour(
@@ -57,6 +93,7 @@ namespace Rezervise.Domain.Entities
             EmployeeId = employeeId;
             Date = date.Date;
             IsClosed = false;
+            Status = EnumApprovalStatus.Approved;
 
             SetWorkingHours(startTime, endTime);
             SetBreakTime(breakStartTime, breakEndTime);
@@ -126,6 +163,179 @@ namespace Rezervise.Domain.Entities
         public void Open()
         {
             IsClosed = false;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Çalışanın kendi düzenlemesi sonrası kaydı yönetici onayına düşürür.
+        /// Onaylanana kadar kayıt müsaitlik hesabına dahil edilmez.
+        /// </summary>
+        public void SubmitForApproval()
+        {
+            if (Status == EnumApprovalStatus.Rejected)
+                throw new DomainException("Reddedilmiş kayıt yeniden onaya gönderilemez.");
+
+            Status = EnumApprovalStatus.Pending;
+            ApprovedBy = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Kaydı yönetici onayına düşürür (onaylı kayıtlar dahil).</summary>
+        public void ResetToPending() => SubmitForApproval();
+
+        /// <summary>Kaydı onaylar; onaylayan kullanıcı kimliği saklanır.</summary>
+        public void Approve(string approvedBy)
+        {
+            if (Status == EnumApprovalStatus.Rejected)
+                throw new DomainException("Reddedilmiş kayıt onaylanamaz.");
+
+            Status = EnumApprovalStatus.Approved;
+            ApprovedBy = approvedBy;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // ===== ONAY AKISI =====
+        // Izin (EmployeeTimeOff) ile ayni durum makinesi: onay sarti varsa
+        // Pending, yoksa dogrudan Approved.
+
+        /// <summary>
+        /// Kaydi onay akisina sokar. <paramref name="requiresApproval"/> false ise
+        /// kayit dogrudan onayli kabul edilir (isletme sahibinin islemi gibi).
+        /// </summary>
+        /// <param name="requiresApproval">Isletme yoneticisinin belirledigi onay sarti.</param>
+        /// <param name="requestedByUserId">Talebi olusturan kullanici kimligi.</param>
+        /// <exception cref="DomainException">Reddedilmis kayit yeniden gonderilirse.</exception>
+        public void Submit(bool requiresApproval, Guid? requestedByUserId)
+        {
+            if (Status == EnumApprovalStatus.Rejected)
+                throw new DomainException("Reddedilmiş kayıt yeniden onaya gönderilemez.");
+
+            RequiresApproval = requiresApproval;
+            RequestedByUserId = requestedByUserId;
+            ReviewedByUserId = null;
+            ReviewedAt = null;
+            RejectionReason = null;
+
+            if (requiresApproval)
+            {
+                Status = EnumApprovalStatus.Pending;
+                ApprovedBy = null;
+            }
+            else
+            {
+                // Onay sarti yok: kayit dogrudan onayli sayilir.
+                Status = EnumApprovalStatus.Approved;
+                ApprovedBy = requestedByUserId?.ToString();
+            }
+
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Onay bekleyen kaydi onaylar ve inceleyen yoneticiyi kaydeder.
+        /// </summary>
+        /// <param name="reviewerUserId">Onaylayan yoneticinin kullanici kimligi.</param>
+        /// <exception cref="DomainException">Durum Pending degilse.</exception>
+        public void Approve(Guid reviewerUserId)
+        {
+            if (Status != EnumApprovalStatus.Pending)
+                throw new DomainException("SpecialWorkingHour.InvalidStatusTransition");
+
+            Status = EnumApprovalStatus.Approved;
+            ApprovedBy = reviewerUserId.ToString();
+            ReviewedByUserId = reviewerUserId;
+            ReviewedAt = DateTime.UtcNow;
+            RejectionReason = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Onay bekleyen kaydi gerekceyle reddeder.
+        /// </summary>
+        /// <param name="reviewerUserId">Reddeden yoneticinin kullanici kimligi.</param>
+        /// <param name="reason">Reddetme gerekcesi; bos olamaz.</param>
+        /// <exception cref="DomainException">Durum Pending degilse veya gerekce bossa.</exception>
+        public void Reject(Guid reviewerUserId, string reason)
+        {
+            if (Status != EnumApprovalStatus.Pending)
+                throw new DomainException("SpecialWorkingHour.InvalidStatusTransition");
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new DomainException("SpecialWorkingHour.RejectionReasonRequired");
+
+            Status = EnumApprovalStatus.Rejected;
+            ReviewedByUserId = reviewerUserId;
+            ReviewedAt = DateTime.UtcNow;
+            RejectionReason = reason.Trim();
+            ApprovedBy = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Kaydi iptal eder ve soft-delete uygular.
+        /// </summary>
+        /// <param name="actorUserId">Iptal eden kullanicinin kimligi.</param>
+        public void Cancel(Guid actorUserId)
+        {
+            ReviewedByUserId = actorUserId;
+            ReviewedAt = DateTime.UtcNow;
+            ApprovedBy = null;
+            SoftDelete();
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Kaydi duzenler ve onay durumunu kurala gore yeniden belirler.
+        /// Onayli kayit: isletme sahibi duzenlerse onayli kalir, calisan
+        /// duzenlerse tekrar onaya duser. Onay bekleyen kayit beklemede kalir.
+        /// </summary>
+        /// <param name="date">Yeni tarih.</param>
+        /// <param name="startTime">Yeni baslangic saati.</param>
+        /// <param name="endTime">Yeni bitis saati.</param>
+        /// <param name="isClosed">Gun kapali mi.</param>
+        /// <param name="actorIsOwner">Duzenleyen isletme sahibi mi.</param>
+        /// <param name="editorUserId">Duzenleyen kullanici kimligi.</param>
+        /// <exception cref="DomainException">Tarih/saat gecersizse.</exception>
+        public void Update(
+            DateTime date,
+            TimeSpan startTime,
+            TimeSpan endTime,
+            bool isClosed,
+            bool actorIsOwner,
+            Guid editorUserId)
+        {
+            Update(date, startTime, endTime, isClosed);
+
+            if (Status == EnumApprovalStatus.Approved)
+            {
+                if (actorIsOwner)
+                {
+                    // Isletme sahibinin duzenlemesi onay gerektirmez.
+                    ReviewedByUserId = editorUserId;
+                    ReviewedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    // Calisanin duzenlemesi onayli kaydi tekrar onaya dusurur.
+                    Status = EnumApprovalStatus.Pending;
+                    ApprovedBy = null;
+                    ReviewedByUserId = null;
+                    ReviewedAt = null;
+                }
+            }
+
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Kaydı reddeder ve soft-delete eder.</summary>
+        public void Reject()
+        {
+            if (Status == EnumApprovalStatus.Rejected)
+                return;
+
+            Status = EnumApprovalStatus.Rejected;
+            ApprovedBy = null;
+            SoftDelete();
             UpdatedAt = DateTime.UtcNow;
         }
 

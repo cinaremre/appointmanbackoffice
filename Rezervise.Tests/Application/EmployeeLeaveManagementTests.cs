@@ -56,7 +56,9 @@ public class EmployeeLeaveManagementTests
         Assert.True(leave.IsFullDay);
         Assert.Equal(new DateTime(2026, 12, 10), leave.StartDate);
         Assert.Equal(new DateTime(2026, 12, 12).AddTicks(-1), leave.EndDate);
-        Assert.Equal(EnumTimeOffStatus.Pending, leave.Status);
+        // İşletme yöneticisinin oluşturduğu izin onay gerektirmez.
+        Assert.Equal(EnumTimeOffStatus.Approved, leave.Status);
+        Assert.Equal(OwnerId.ToString(), leave.ApprovedBy);
     }
 
     [Fact]

@@ -66,6 +66,56 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired()
                 .HasDefaultValue(0);
 
+            // Yetkilendirme bayrakları: varsayılan olarak self-servis kapalıdır.
+            builder.Property(x => x.CanListEmployees)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanManageOwnWorkingHours)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanManageOwnTimeOffs)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanManageOwnSpecialWorkingHours)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.SpecialWorkingHourApprovalRequired)
+                .IsRequired()
+                .HasDefaultValue(true);
+
+            builder.Property(x => x.CanCreateEmployee)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanCreateEmployeeAccount)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanEditAllWorkingHours)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanAddLeaveForOthers)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanEditOthersLeaves)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(x => x.CanEditOthersSpecialHours)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            // Izin onayi varsayilan olarak istenir; yonetici acikca kapatabilir.
+            builder.Property(x => x.RequireApprovalForOwnLeave)
+                .IsRequired()
+                .HasDefaultValue(true);
+
             builder.HasOne(x => x.Business)
                 .WithMany(x => x.Employees)
                 .HasForeignKey(x => x.BusinessId)

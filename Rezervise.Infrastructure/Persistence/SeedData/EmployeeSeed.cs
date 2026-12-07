@@ -93,6 +93,33 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             selin.LinkToUser(selinUser);
             kaan.LinkToUser(kaanUser);
 
+            // Yetkilendirme modülü seed senaryoları:
+            // - Hasan: tam self-servis (kendi çalışma saatleri, izinleri ve özel
+            //   saatleri serbestçe düzenleyebilir; özel saat onayı gerekmez).
+            // - Selin: kendi izinlerini ve özel saatlerini düzenleyebilir, ancak
+            //   özel saat değişikliği yönetici onayına düşer.
+            // - Kaan: yalnızca kendi izin talebini oluşturabilir; düzenleme yetkisi yok.
+            hasan.UpdateAuthorization(
+                canListEmployees: true,
+                canManageOwnWorkingHours: true,
+                canManageOwnTimeOffs: true,
+                canManageOwnSpecialWorkingHours: true,
+                specialWorkingHourApprovalRequired: false);
+
+            selin.UpdateAuthorization(
+                canListEmployees: false,
+                canManageOwnWorkingHours: false,
+                canManageOwnTimeOffs: true,
+                canManageOwnSpecialWorkingHours: true,
+                specialWorkingHourApprovalRequired: true);
+
+            kaan.UpdateAuthorization(
+                canListEmployees: false,
+                canManageOwnWorkingHours: false,
+                canManageOwnTimeOffs: false,
+                canManageOwnSpecialWorkingHours: false,
+                specialWorkingHourApprovalRequired: true);
+
             await context.SaveChangesAsync();
 
             logger.LogInformation("Employees seed edildi: {Count} çalışan (3 tanesi kullanıcıya bağlı)", employees.Count);

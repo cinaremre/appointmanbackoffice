@@ -24,9 +24,8 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyTimeOffs
     }
 
     /// <summary>
-    /// Owner izin durum sayısal değerleri. Entity'de ayrı durum alani
-    /// yoktur: onay bayrağı ve soft-delete üzerinden türetilir
-    /// (Reject = soft delete).
+    /// Owner izin durum sayısal değerleri. Entity'de ayrı durum alanı
+    /// vardır; red ve iptal ayrı gösterilir.
     /// </summary>
     public enum OwnerTimeOffStatus
     {
@@ -37,7 +36,10 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyTimeOffs
         Approved = 1,
 
         /// <summary>Reddedilmiş izin (soft-delete kaydı).</summary>
-        Rejected = 2
+        Rejected = 2,
+
+        /// <summary>İptal edilmiş izin (soft-delete kaydı).</summary>
+        Cancelled = 3
     }
 
     /// <summary>Owner izin liste satırı.</summary>
@@ -47,13 +49,26 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyTimeOffs
 
         public Guid EmployeeId { get; init; }
 
+        public string EmployeeName { get; init; } = string.Empty;
+
         public DateTime StartDate { get; init; }
 
         public DateTime EndDate { get; init; }
+
+        public bool IsFullDay { get; init; }
+
+        /// <summary>EnumTimeOffType sayısal değeri.</summary>
+        public int Type { get; init; }
 
         /// <summary>Durum sayısal değer olarak döner (OwnerTimeOffStatus).</summary>
         public OwnerTimeOffStatus Status { get; init; }
 
         public string? Reason { get; init; }
+
+        public DateTime CreatedAt { get; init; }
+
+        public DateTime? UpdatedAt { get; init; }
+
+        public string? ApprovedBy { get; init; }
     }
 }

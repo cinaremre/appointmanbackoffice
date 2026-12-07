@@ -18,6 +18,15 @@ namespace Rezervise.Domain.Interfaces
         Task<IReadOnlyList<T>> FindAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Soft-delete global filtresini yok sayarak eşleşen kayıtları döndürür.
+        /// İptal/red gibi soft-delete edilmiş ama geçmişte görüntülenmesi
+        /// gereken kayıtlar için kullanılır.
+        /// </summary>
+        Task<IReadOnlyList<T>> FindIgnoringFiltersAsync(
+            Expression<Func<T, bool>> predicate,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Returns the entities matching <paramref name="predicate"/> with the requested
         /// navigation properties eagerly loaded.
         /// </summary>

@@ -45,6 +45,16 @@ namespace Rezervise.Infrastructure.Persistence.Repositories
             return await _dbSet.Where(predicate).ToListAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        public virtual async Task<IReadOnlyList<T>> FindIgnoringFiltersAsync(
+            Expression<Func<T, bool>> predicate,
+            CancellationToken cancellationToken = default)
+        {
+            return await _dbSet.IgnoreQueryFilters()
+                .Where(predicate)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         /// <inheritdoç />
         public virtual async Task<IReadOnlyList<T>> FindWithIncludesAsync(
             Expression<Func<T, bool>> predicate,

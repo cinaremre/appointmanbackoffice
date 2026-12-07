@@ -65,9 +65,11 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyTimeOffs
                     return Result<AdminPagedResult<OwnerTimeOffListItemDto>>.Success(
                         new AdminPagedResult<OwnerTimeOffListItemDto>());
 
-                // 4. Bu çalışanların izinleri (reddedilenler dahil: soft-delete
-                //    kayıtları "Rejected" durumunda listelenir).
-                var timeOffs = await _timeOffRepository.FindAsync(
+                var employeeNames = employees.ToDictionary(e => e.Id, e => e.GetFullName());
+
+                // 4. Bu çalışanların izinleri (reddedilen/iptal edilenler dahil:
+                //    soft-delete kayıtları da liste görünümünde yer alır).
+                var timeOffs = await _timeOffRepository.FindIgnoringFiltersAsync(
                     t => employeeIds.Contains(t.EmployeeId),
                     cancellationToken);
 
@@ -90,10 +92,18 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyTimeOffs
                     {
                         Id = x.TimeOff.Id,
                         EmployeeId = x.TimeOff.EmployeeId,
+                        EmployeeName = employeeNames.TryGetValue(x.TimeOff.EmployeeId, out var name)
+                            ? name
+                            : string.Empty,
                         StartDate = x.TimeOff.StartDate,
                         EndDate = x.TimeOff.EndDate,
+                        IsFullDay = x.TimeOff.IsFullDay,
+                        Type = (int)x.TimeOff.Type,
                         Status = x.Status,
-                        Reason = x.TimeOff.Reason
+                        Reason = x.TimeOff.Reason,
+                        CreatedAt = x.TimeOff.CreatedAt,
+                        UpdatedAt = x.TimeOff.UpdatedAt,
+                        ApprovedBy = x.TimeOff.ApprovedBy
                     })
                     .ToList();
 
@@ -114,15 +124,15 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyTimeOffs
         }
 
         /// <summary>
-        /// Durum türetme: soft-delete edilmiş kayıt Rejected, onaylı kayıt
-        /// Approved, diğerleri Pending'tir.
+        /// Durum türetme: reddedilen ve iptal edilen kayıtlar ayrı durum
+        /// olarak döner; diğerleri onaylı/onay bekleyen olarak eşlenir.
         /// </summary>
         private static OwnerTimeOffStatus ResolveStatus(EmployeeTimeOff timeOff)
         {
             return timeOff.Status switch
             {
                 Domain.Enums.EnumTimeOffStatus.Approved => OwnerTimeOffStatus.Approved,
-                Domain.Enums.EnumTimeOffStatus.Cancelled => OwnerTimeOffStatus.Rejected,
+                Domain.Enums.EnumTimeOffStatus.Cancelled => OwnerTimeOffStatus.Cancelled,
                 Domain.Enums.EnumTimeOffStatus.Rejected => OwnerTimeOffStatus.Rejected,
                 _ => OwnerTimeOffStatus.Pending
             };

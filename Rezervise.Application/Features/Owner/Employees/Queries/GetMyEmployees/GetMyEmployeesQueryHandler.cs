@@ -68,8 +68,15 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyEmployees
                         Id = e.Id,
                         FirstName = e.FirstName,
                         LastName = e.LastName,
+                        Title = e.Title,
                         PhoneNumber = e.PhoneNumber?.Value ?? string.Empty,
-                        IsActive = e.IsActive
+                        Email = e.Email?.Value,
+                        IsActive = e.IsActive,
+                        CanListEmployees = e.CanListEmployees,
+                        CanManageOwnWorkingHours = e.CanManageOwnWorkingHours,
+                        CanManageOwnTimeOffs = e.CanManageOwnTimeOffs,
+                        CanManageOwnSpecialWorkingHours = e.CanManageOwnSpecialWorkingHours,
+                        SpecialWorkingHourApprovalRequired = e.SpecialWorkingHourApprovalRequired
                     })
                     .ToList();
 

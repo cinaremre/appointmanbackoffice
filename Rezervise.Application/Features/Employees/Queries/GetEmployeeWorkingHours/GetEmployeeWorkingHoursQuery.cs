@@ -11,5 +11,11 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHou
     public class GetEmployeeWorkingHoursQuery : IRequest<Result<List<EmployeeWorkingHourDto>>>
     {
         public Guid EmployeeId { get; set; }
+
+        /// <summary>
+        /// Yönetici uçlarından çağrıldığında yol üzerindeki işletme kimliği.
+        /// Doluysa çalışanın bu işletmeye ait olduğu doğrulanır.
+        /// </summary>
+        public Guid? BusinessId { get; set; }
     }
 }

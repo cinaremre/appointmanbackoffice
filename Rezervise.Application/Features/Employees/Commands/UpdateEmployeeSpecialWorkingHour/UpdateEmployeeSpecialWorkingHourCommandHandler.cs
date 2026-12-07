@@ -55,7 +55,14 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecia
                 if (business is null)
                     return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
 
-                if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
+                var isManager = CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId);
+                var isSelf = employee.IsSelf(_currentUser.UserId.Value);
+
+                if (request.BusinessId.HasValue && request.BusinessId.Value != employee.BusinessId)
+                    return Result<Guid>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
+
+                if (!isManager && !(isSelf && employee.CanManageOwnSpecialWorkingHours))
                     return Result<Guid>.Failure(
                         Error.Forbidden("Özel çalışma saati güncelleme yetkiniz yok."));
 
@@ -76,6 +83,15 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecia
                     request.IsClosed,
                     request.BreakStartTime,
                     request.BreakEndTime);
+
+                // Yönetici düzenlemesi onaylıdır; çalışan düzenlemesi onay
+                // zorunluluğuna göre yeniden onaya düşer veya serbest kalır.
+                if (isManager)
+                    specialHour.Approve(_currentUser.UserId.Value.ToString());
+                else if (employee.SpecialWorkingHourApprovalRequired)
+                    specialHour.SubmitForApproval();
+                else
+                    specialHour.Approve(_currentUser.UserId.Value.ToString());
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

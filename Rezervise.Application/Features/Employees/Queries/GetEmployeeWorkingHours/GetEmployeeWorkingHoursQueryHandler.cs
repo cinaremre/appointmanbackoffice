@@ -41,6 +41,11 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHou
                 if (employee is null)
                     return Result<List<EmployeeWorkingHourDto>>.Failure(Error.NotFound("Çalışan", request.EmployeeId.ToString()));
 
+                // 1b. Yönetici ucundan gelen işletme kapsamı doğrulanır.
+                if (request.BusinessId.HasValue && employee.BusinessId != request.BusinessId.Value)
+                    return Result<List<EmployeeWorkingHourDto>>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
+
                 // 2. İşletme (sahip/izni için).
                 var business = await _businessRepository.GetByIdAsync(employee.BusinessId, cancellationToken);
                 if (business is null)

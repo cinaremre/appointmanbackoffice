@@ -28,8 +28,23 @@ namespace Rezervise.Application.Features.Owner.Employees.Queries.GetMyEmployees
 
         public string LastName { get; init; } = string.Empty;
 
+        public string? Title { get; init; }
+
         public string PhoneNumber { get; init; } = string.Empty;
 
+        public string? Email { get; init; }
+
         public bool IsActive { get; init; }
+
+        // Self-servis yetkileri (yönetici tarafından verilir/iptal edilir).
+        public bool CanListEmployees { get; init; }
+
+        public bool CanManageOwnWorkingHours { get; init; }
+
+        public bool CanManageOwnTimeOffs { get; init; }
+
+        public bool CanManageOwnSpecialWorkingHours { get; init; }
+
+        public bool SpecialWorkingHourApprovalRequired { get; init; }
     }
 }

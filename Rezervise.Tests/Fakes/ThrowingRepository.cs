@@ -29,6 +29,11 @@ public sealed class ThrowingRepository<T> : IRepository<T> where T : class, IAgg
         CancellationToken cancellationToken = default)
         => throw new InvalidOperationException(Secret);
 
+    public Task<IReadOnlyList<T>> FindIgnoringFiltersAsync(
+        Expression<Func<T, bool>> predicate,
+        CancellationToken cancellationToken = default)
+        => throw new InvalidOperationException(Secret);
+
     public Task<IReadOnlyList<T>> FindWithIncludesAsync(
         Expression<Func<T, bool>> predicate,
         string[] includes,

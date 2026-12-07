@@ -2,6 +2,7 @@ using Rezervise.Application.Common.Authorization;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
+using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
 using Rezervise.Domain.Interfaces;
 using MediatR;
@@ -45,14 +46,39 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkin
                 if (employee is null)
                     return Result<Guid>.Failure(Error.NotFound("Çalışan", request.EmployeeId.ToString()));
 
+                // 1b. Yönetici ucundan gelen işletme kapsamı doğrulanır.
+                if (request.BusinessId.HasValue && employee.BusinessId != request.BusinessId.Value)
+                    return Result<Guid>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
+
                 // 2. İşletme + yetki: yalnızca işletme yöneticisi düzenleyebilir.
                 var business = await _businessRepository.GetByIdAsync(employee.BusinessId, cancellationToken);
                 if (business is null)
                     return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
 
-                if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
-                    return Result<Guid>.Failure(
-                        Error.Unauthorized("Bu çalışanın çalışma saatlerini düzenleme yetkiniz yok."));
+                var isManager = EmployeeAuthorizationHelper.IsBusinessManager(_currentUser, business.OwnerId);
+                var isSelf = employee.IsSelf(_currentUser.UserId);
+
+                // Kendi saatleri: CanEditOwnWorkingHours. Baska calisanin saatleri:
+                // CanEditAllWorkingHours. Isletme yoneticisi her ikisinde de yetkilidir.
+                if (isSelf)
+                {
+                    var ownError = EmployeeAuthorizationHelper.EnsurePermission(
+                        employee, isManager, EnumEmployeePermission.CanEditOwnWorkingHours,
+                        "Kendi çalışma saatlerinizi düzenleme yetkiniz yok.");
+
+                    if (ownError is not null)
+                        return Result<Guid>.Failure(ownError);
+                }
+                else
+                {
+                    var othersError = EmployeeAuthorizationHelper.EnsurePermission(
+                        employee, isManager, EnumEmployeePermission.CanEditAllWorkingHours,
+                        "Bu çalışanın çalışma saatlerini düzenleme yetkiniz yok.");
+
+                    if (othersError is not null)
+                        return Result<Guid>.Failure(othersError);
+                }
 
                 // 3. Mevcut saatleri kaldır (koleksiyondan çıkar + fiziksel sil).
                 var existing = employee.WorkingHours.ToList();

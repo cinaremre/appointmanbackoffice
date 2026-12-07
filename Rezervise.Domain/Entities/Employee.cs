@@ -31,6 +31,54 @@ namespace Rezervise.Domain.Entities
         public bool IsAvailableForBooking { get; private set; }
         public int DisplayOrder { get; private set; }
 
+        // ===== YETKİLENDİRME =====
+        // İşletme yöneticisi tarafından çalışan bazında verilen/iptal edilen
+        // self-servis yetkileri. Varsayılan olarak tümü kapalıdır; yönetici
+        // açıkça yetki verir. Yönetici (işletme sahibi) bu bayraklardan
+        // bağımsız olarak tüm işlemleri yapabilir.
+
+        /// <summary>Çalışan listesini görüntüleme yetkisi.</summary>
+        public bool CanListEmployees { get; private set; }
+
+        /// <summary>Kendi haftalık çalışma saatlerini düzenleme yetkisi.</summary>
+        public bool CanManageOwnWorkingHours { get; private set; }
+
+        /// <summary>Kendi izinlerini oluşturma/düzenleme yetkisi.</summary>
+        public bool CanManageOwnTimeOffs { get; private set; }
+
+        /// <summary>Kendi özel çalışma saatlerini düzenleme yetkisi.</summary>
+        public bool CanManageOwnSpecialWorkingHours { get; private set; }
+
+        /// <summary>
+        /// Çalışan kendi özel çalışma saatini değiştirdiğinde yönetici onayı
+        /// gerekip gerekmediği. Yetki verilirken yönetici tarafından seçilir.
+        /// </summary>
+        public bool SpecialWorkingHourApprovalRequired { get; private set; }
+
+        /// <summary>İşletmeye yeni çalışan ekleme yetkisi.</summary>
+        public bool CanCreateEmployee { get; private set; }
+
+        /// <summary>Çalışan için giriş hesabı (kullanıcı + şifre) oluşturma yetkisi.</summary>
+        public bool CanCreateEmployeeAccount { get; private set; }
+
+        /// <summary>Tüm çalışanların haftalık çalışma saatlerini düzenleme yetkisi.</summary>
+        public bool CanEditAllWorkingHours { get; private set; }
+
+        /// <summary>Başka çalışan adına izin oluşturma yetkisi.</summary>
+        public bool CanAddLeaveForOthers { get; private set; }
+
+        /// <summary>Başka çalışanın izinlerini düzenleme yetkisi.</summary>
+        public bool CanEditOthersLeaves { get; private set; }
+
+        /// <summary>Başka çalışanın özel çalışma saatlerini düzenleme yetkisi.</summary>
+        public bool CanEditOthersSpecialHours { get; private set; }
+
+        /// <summary>
+        /// Çalışan kendi iznini oluşturduğunda/düzenlediğinde yönetici onayı
+        /// gerekip gerekmediği. Yetki verilirken yönetici tarafından seçilir.
+        /// </summary>
+        public bool RequireApprovalForOwnLeave { get; private set; }
+
         // Navigation Properties
         private readonly List<EmployeeService> _employeeServices = new();
         public IReadOnlyCollection<EmployeeService> EmployeeServices => _employeeServices.AsReadOnly();
@@ -70,6 +118,20 @@ namespace Rezervise.Domain.Entities
             IsActive = true;
             IsAvailableForBooking = true;
             DisplayOrder = 0;
+
+            CanListEmployees = false;
+            CanManageOwnWorkingHours = false;
+            CanManageOwnTimeOffs = false;
+            CanManageOwnSpecialWorkingHours = false;
+            SpecialWorkingHourApprovalRequired = true;
+
+            CanCreateEmployee = false;
+            CanCreateEmployeeAccount = false;
+            CanEditAllWorkingHours = false;
+            CanAddLeaveForOthers = false;
+            CanEditOthersLeaves = false;
+            CanEditOthersSpecialHours = false;
+            RequireApprovalForOwnLeave = true;
 
             AddDomainEvent(new EmployeeCreatedEvent(Id, BusinessId, GetFullName()));
         }
@@ -219,6 +281,162 @@ namespace Rezervise.Domain.Entities
         public bool IsLinkedToUser(Guid userId)
         {
             return UserId.HasValue && UserId.Value == userId;
+        }
+
+        /// <summary>
+        /// Çalışanın self-servis yetkilerini tek çağrıda günceller. Yalnızca
+        /// işletme yöneticisi tarafından çağrılır; yetki kontrolü uygulama
+        /// katmanında yapılır.
+        /// </summary>
+        public void UpdateAuthorization(
+            bool canListEmployees,
+            bool canManageOwnWorkingHours,
+            bool canManageOwnTimeOffs,
+            bool canManageOwnSpecialWorkingHours,
+            bool specialWorkingHourApprovalRequired)
+        {
+            CanListEmployees = canListEmployees;
+            CanManageOwnWorkingHours = canManageOwnWorkingHours;
+            CanManageOwnTimeOffs = canManageOwnTimeOffs;
+            CanManageOwnSpecialWorkingHours = canManageOwnSpecialWorkingHours;
+            SpecialWorkingHourApprovalRequired = specialWorkingHourApprovalRequired;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Çalışanın bu kullanıcı hesabına bağlı olup olmadığı.</summary>
+        public bool IsSelf(Guid? userId)
+            => userId.HasValue && UserId.HasValue && UserId.Value == userId.Value;
+
+        /// <summary>
+        /// Yetki anahtarına karşılık gelen bayrağın değerini döndürür.
+        /// Tanımsız anahtar için <see cref="DomainException"/> fırlatır.
+        /// </summary>
+        /// <param name="permission">Sorgulanan yetki.</param>
+        /// <returns>Yetki verilmişse true.</returns>
+        public bool HasPermission(EnumEmployeePermission permission)
+        {
+            return permission switch
+            {
+                EnumEmployeePermission.CanListEmployees => CanListEmployees,
+                EnumEmployeePermission.CanCreateEmployee => CanCreateEmployee,
+                EnumEmployeePermission.CanCreateEmployeeAccount => CanCreateEmployeeAccount,
+                EnumEmployeePermission.CanEditAllWorkingHours => CanEditAllWorkingHours,
+                EnumEmployeePermission.CanEditOwnWorkingHours => CanManageOwnWorkingHours,
+                EnumEmployeePermission.CanAddLeaveForOthers => CanAddLeaveForOthers,
+                EnumEmployeePermission.CanRequestOwnLeave => CanManageOwnTimeOffs,
+                EnumEmployeePermission.CanEditOthersLeaves => CanEditOthersLeaves,
+                EnumEmployeePermission.CanEditOwnLeaves => CanManageOwnTimeOffs,
+                EnumEmployeePermission.CanEditOthersSpecialHours => CanEditOthersSpecialHours,
+                EnumEmployeePermission.CanEditOwnSpecialHours => CanManageOwnSpecialWorkingHours,
+                _ => throw new DomainException("Tanımsız çalışan yetkisi.")
+            };
+        }
+
+        /// <summary>
+        /// Tek bir yetkiyi verir veya iptal eder. Denetim kaydı ve kısmi
+        /// güncelleme akışlarında kullanılır.
+        /// </summary>
+        /// <param name="permission">Değiştirilecek yetki.</param>
+        /// <param name="value">true ise verilir, false ise iptal edilir.</param>
+        public void SetPermission(EnumEmployeePermission permission, bool value)
+        {
+            switch (permission)
+            {
+                case EnumEmployeePermission.CanListEmployees:
+                    CanListEmployees = value;
+                    break;
+                case EnumEmployeePermission.CanCreateEmployee:
+                    CanCreateEmployee = value;
+                    break;
+                case EnumEmployeePermission.CanCreateEmployeeAccount:
+                    CanCreateEmployeeAccount = value;
+                    break;
+                case EnumEmployeePermission.CanEditAllWorkingHours:
+                    CanEditAllWorkingHours = value;
+                    break;
+                case EnumEmployeePermission.CanEditOwnWorkingHours:
+                    CanManageOwnWorkingHours = value;
+                    break;
+                case EnumEmployeePermission.CanAddLeaveForOthers:
+                    CanAddLeaveForOthers = value;
+                    break;
+                case EnumEmployeePermission.CanRequestOwnLeave:
+                    CanManageOwnTimeOffs = value;
+                    break;
+                case EnumEmployeePermission.CanEditOthersLeaves:
+                    CanEditOthersLeaves = value;
+                    break;
+                case EnumEmployeePermission.CanEditOwnLeaves:
+                    CanManageOwnTimeOffs = value;
+                    break;
+                case EnumEmployeePermission.CanEditOthersSpecialHours:
+                    CanEditOthersSpecialHours = value;
+                    break;
+                case EnumEmployeePermission.CanEditOwnSpecialHours:
+                    CanManageOwnSpecialWorkingHours = value;
+                    break;
+                default:
+                    throw new DomainException("Tanımsız çalışan yetkisi.");
+            }
+
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Tüm yetki bayraklarını ve onay şartlarını tek çağrıda ayarlar.
+        /// Yetki kontrolü uygulama katmanında yapılır.
+        /// </summary>
+        public void SetPermissions(
+            bool canListEmployees,
+            bool canCreateEmployee,
+            bool canCreateEmployeeAccount,
+            bool canEditAllWorkingHours,
+            bool canEditOwnWorkingHours,
+            bool canAddLeaveForOthers,
+            bool canRequestOwnLeave,
+            bool canEditOthersLeaves,
+            bool canEditOwnLeaves,
+            bool canEditOthersSpecialHours,
+            bool canEditOwnSpecialHours,
+            bool requireApprovalForOwnLeave,
+            bool requireApprovalForOwnSpecialHours)
+        {
+            CanListEmployees = canListEmployees;
+            CanCreateEmployee = canCreateEmployee;
+            CanCreateEmployeeAccount = canCreateEmployeeAccount;
+            CanEditAllWorkingHours = canEditAllWorkingHours;
+            CanManageOwnWorkingHours = canEditOwnWorkingHours;
+            CanAddLeaveForOthers = canAddLeaveForOthers;
+            CanManageOwnTimeOffs = canRequestOwnLeave || canEditOwnLeaves;
+            CanEditOthersLeaves = canEditOthersLeaves;
+            CanEditOthersSpecialHours = canEditOthersSpecialHours;
+            CanManageOwnSpecialWorkingHours = canEditOwnSpecialHours;
+            RequireApprovalForOwnLeave = requireApprovalForOwnLeave;
+            SpecialWorkingHourApprovalRequired = requireApprovalForOwnSpecialHours;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Yetki yoksa iş kuralı hatası fırlatır. Uygulama katmanındaki
+        /// savunma-derinliği kontrollerinde kullanılır.
+        /// </summary>
+        /// <param name="permission">Gerekli yetki.</param>
+        /// <exception cref="DomainException">Yetki verilmemişse.</exception>
+        public void EnsurePermission(EnumEmployeePermission permission)
+        {
+            if (!HasPermission(permission))
+                throw new DomainException("Employee.PermissionDenied");
+        }
+
+        /// <summary>
+        /// Çalışanın kendi izin taleplerinde yönetici onayı gerekip
+        /// gerekmediğini ayarlar. Yalnızca işletme yöneticisi çağırır.
+        /// </summary>
+        /// <param name="required">true ise kendi izinleri onaya düşer.</param>
+        public void SetOwnLeaveApprovalRequired(bool required)
+        {
+            RequireApprovalForOwnLeave = required;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         // ===== SERVICE METHODS =====

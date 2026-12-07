@@ -53,7 +53,11 @@ namespace Rezervise.Application.Features.Employees.Commands.CancelTimeOff
                     return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
 
                 var isManager = CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId);
-                var isSelf = employee.UserId == _currentUser.UserId.Value;
+                var isSelf = employee.IsSelf(_currentUser.UserId.Value);
+
+                if (request.BusinessId.HasValue && request.BusinessId.Value != employee.BusinessId)
+                    return Result<Guid>.Failure(
+                        Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
 
                 var now = _dateTimeService.ToBusinessLocalTime(_dateTimeService.UtcNow);
 

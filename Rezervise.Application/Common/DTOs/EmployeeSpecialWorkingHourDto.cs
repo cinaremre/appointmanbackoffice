@@ -1,3 +1,5 @@
+using Rezervise.Domain.Enums;
+
 namespace Rezervise.Application.Common.DTOs
 {
     /// <summary>
@@ -14,6 +16,12 @@ namespace Rezervise.Application.Common.DTOs
         public TimeSpan? BreakStartTime { get; set; }
         public TimeSpan? BreakEndTime { get; set; }
         public bool IsClosed { get; set; }
+
+        /// <summary>Onay durumu (0=Pending, 1=Approved, 2=Rejected).</summary>
+        public EnumApprovalStatus Status { get; set; }
+
+        /// <summary>Onaylayan yöneticinin kullanıcı kimliği.</summary>
+        public string? ApprovedBy { get; set; }
     }
 
     /// <summary>Özel çalışma saati girdisi.</summary>

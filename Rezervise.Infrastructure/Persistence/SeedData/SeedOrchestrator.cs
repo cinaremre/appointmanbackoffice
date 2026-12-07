@@ -73,8 +73,9 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
                 await WorkingHourSeed.SeedAsync(context, logger);
                 await EmployeeWorkingHourSeed.SeedAsync(context, logger);
 
-                // 9. Çalışan izinleri (Employee gerektirir)
+                // 9. Çalışan izinleri ve özel çalışma saatleri (Employee gerektirir)
                 await EmployeeTimeOffSeed.SeedAsync(context, logger);
+                await EmployeeSpecialWorkingHourSeed.SeedAsync(context, logger);
 
                 // 10. Randevular (User + Business + Service + Employee gerektirir)
                 await AppointmentSeed.SeedAsync(context, logger);
