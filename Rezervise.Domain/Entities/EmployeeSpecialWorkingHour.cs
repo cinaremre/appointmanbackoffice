@@ -19,16 +19,36 @@ namespace Rezervise.Domain.Entities
 
         public TimeSpan StartTime { get; private set; }
         public TimeSpan EndTime { get; private set; }
+
+        /// <summary>Özel gün için mola başlangıcı (opsiyonel).</summary>
+        public TimeSpan? BreakStartTime { get; private set; }
+
+        /// <summary>Özel gün için mola bitişi (opsiyonel).</summary>
+        public TimeSpan? BreakEndTime { get; private set; }
+
         public bool IsClosed { get; private set; }
 
         private EmployeeSpecialWorkingHour() { }
 
-        public EmployeeSpecialWorkingHour(Guid employeeId, DateTime date, TimeSpan startTime, TimeSpan endTime)
-            : this(Guid.NewGuid(), employeeId, date, startTime, endTime)
+        public EmployeeSpecialWorkingHour(
+            Guid employeeId,
+            DateTime date,
+            TimeSpan startTime,
+            TimeSpan endTime,
+            TimeSpan? breakStartTime = null,
+            TimeSpan? breakEndTime = null)
+            : this(Guid.NewGuid(), employeeId, date, startTime, endTime, breakStartTime, breakEndTime)
         {
         }
 
-        public EmployeeSpecialWorkingHour(Guid id, Guid employeeId, DateTime date, TimeSpan startTime, TimeSpan endTime)
+        public EmployeeSpecialWorkingHour(
+            Guid id,
+            Guid employeeId,
+            DateTime date,
+            TimeSpan startTime,
+            TimeSpan endTime,
+            TimeSpan? breakStartTime = null,
+            TimeSpan? breakEndTime = null)
             : base(id)
         {
             if (employeeId == Guid.Empty)
@@ -39,6 +59,7 @@ namespace Rezervise.Domain.Entities
             IsClosed = false;
 
             SetWorkingHours(startTime, endTime);
+            SetBreakTime(breakStartTime, breakEndTime);
         }
 
         public void SetDate(DateTime date)
@@ -53,15 +74,33 @@ namespace Rezervise.Domain.Entities
         /// </summary>
         public void Update(DateTime date, TimeSpan startTime, TimeSpan endTime, bool isClosed)
         {
+            Update(date, startTime, endTime, isClosed, null, null);
+        }
+
+        /// <summary>
+        /// Tarih, saat aralığı, kapalılık ve mola bilgisini tek çağrıda günceller.
+        /// Kapalı günlerde saat aralığı ve mola yok sayılır.
+        /// </summary>
+        public void Update(
+            DateTime date,
+            TimeSpan startTime,
+            TimeSpan endTime,
+            bool isClosed,
+            TimeSpan? breakStartTime,
+            TimeSpan? breakEndTime)
+        {
             SetDate(date);
 
             if (isClosed)
             {
+                BreakStartTime = null;
+                BreakEndTime = null;
                 Close();
                 return;
             }
 
             SetWorkingHours(startTime, endTime);
+            SetBreakTime(breakStartTime, breakEndTime);
             Open();
         }
 
@@ -90,6 +129,26 @@ namespace Rezervise.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
+        /// <summary>
+        /// Özel gün molasını ayarlar. Mola, özel çalışma saatleri içinde
+        /// kalmalıdır; iki değerden biri null ise mola kaldırılır.
+        /// </summary>
+        public void SetBreakTime(TimeSpan? breakStart, TimeSpan? breakEnd)
+        {
+            if (breakStart.HasValue && breakEnd.HasValue)
+            {
+                if (breakStart.Value >= breakEnd.Value)
+                    throw new DomainException("Mola başlangıcı mola bitişinden önce olmalıdır.");
+
+                if (breakStart.Value < StartTime || breakEnd.Value > EndTime)
+                    throw new DomainException("Mola, çalışma saatleri içinde olmalıdır.");
+            }
+
+            BreakStartTime = breakStart;
+            BreakEndTime = breakEnd;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         public bool IsWithinWorkingHours(DateTime dateTime)
         {
             if (IsClosed)
@@ -97,6 +156,38 @@ namespace Rezervise.Domain.Entities
 
             var timeOfDay = dateTime.TimeOfDay;
             return timeOfDay >= StartTime && timeOfDay < EndTime;
+        }
+
+        public bool IsWithinWorkingHours(DateTime start, DateTime end)
+        {
+            if (IsClosed || start >= end)
+                return false;
+
+            if (start.TimeOfDay < StartTime)
+                return false;
+
+            if (EndTime >= TimeSpan.FromHours(24))
+            {
+                if (start.Date == end.Date)
+                    return true;
+
+                return end == start.Date.AddDays(1) && end.TimeOfDay == TimeSpan.Zero;
+            }
+
+            return start.Date == end.Date && end.TimeOfDay <= EndTime;
+        }
+
+        public bool OverlapsBreak(DateTime start, DateTime end)
+        {
+            if (!BreakStartTime.HasValue || !BreakEndTime.HasValue || start >= end)
+                return false;
+
+            var isMidnightEnd = end == start.Date.AddDays(1) && end.TimeOfDay == TimeSpan.Zero;
+            if (start.Date != end.Date && !isMidnightEnd)
+                return false;
+
+            return start.TimeOfDay < BreakEndTime.Value &&
+                   (end.TimeOfDay > BreakStartTime.Value || isMidnightEnd);
         }
     }
 }

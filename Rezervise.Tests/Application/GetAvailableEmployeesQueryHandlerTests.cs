@@ -133,6 +133,42 @@ public class GetAvailableEmployeesQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldKeepOtherEmployeesAvailable_WhenOneEmployeeIsOnLeave()
+    {
+        var employeeA = NewEmployee();
+        var employeeB = TestData.NewEmployee(BusinessId, Guid.NewGuid());
+        TestData.AddEmployeeService(employeeB, ServiceId);
+
+        var timeOff = new EmployeeTimeOff(
+            employeeA.Id,
+            BusinessId,
+            new DateTime(2026, 11, 23, 9, 0, 0),
+            new DateTime(2026, 11, 23, 12, 0, 0),
+            isFullDay: false,
+            EnumTimeOffType.Vacation,
+            OwnerId);
+        timeOff.Approve("owner");
+        employeeA.AddTimeOff(timeOff);
+
+        var business = TestData.NewBusiness(OwnerId, BusinessId);
+        TestData.AddBusinessWorkingHour(business, DayOfWeek.Monday, TimeSpan.FromHours(9), TimeSpan.FromHours(18));
+
+        var sut = new GetAvailableEmployeesQueryHandler(
+            new FakeRepository<Employee>(new[] { employeeA, employeeB }),
+            new FakeRepository<Appointment>(Array.Empty<Appointment>()),
+            new FakeRepository<Service>(new[] { TestData.NewService(BusinessId, ServiceId, 30) }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
+            new StubDateTimeService(NowUtc));
+
+        var result = await sut.Handle(NewQuery(SlotUtc), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var only = Assert.Single(result.Value);
+        Assert.Equal(employeeB.Id, only.Id);
+    }
+
+    [Fact]
     public async Task Handle_ShouldFail_WhenServiceDoesNotExist()
     {
         var employee = NewEmployee();

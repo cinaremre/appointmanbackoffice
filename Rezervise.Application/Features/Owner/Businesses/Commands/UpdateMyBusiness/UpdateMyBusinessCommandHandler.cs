@@ -45,10 +45,11 @@ namespace Rezervise.Application.Features.Owner.Businesses.Commands.UpdateMyBusin
                 // 1. En az bir alan gönderilmeli (PATCH şeması).
                 var hasName = !string.IsNullOrWhiteSpace(request.Name);
                 var hasDescription = request.Description is not null;
+                var hasBuffer = request.AppointmentBufferMinutes.HasValue;
 
-                if (!hasName && !hasDescription)
+                if (!hasName && !hasDescription && !hasBuffer)
                     return Result<Guid>.Failure(
-                        Error.Validation("Güncellenecek en az bir alan (Name veya Description) gereklidir."));
+                        Error.Validation("Güncellenecek en az bir alan (Name, Description veya AppointmentBufferMinutes) gereklidir."));
 
                 // 2. Sahiplik: işletme JWT sahibine ait olmalı.
                 var owned = await OwnerScope.FindOwnedBusinessAsync(
@@ -63,7 +64,8 @@ namespace Rezervise.Application.Features.Owner.Businesses.Commands.UpdateMyBusin
                 var oldValues = JsonSerializer.Serialize(new
                 {
                     business.Name,
-                    business.Description
+                    business.Description,
+                    business.AppointmentBufferMinutes
                 });
 
                 // 4. Entity'nin kendi güncelleme metotları kullanılır.
@@ -72,6 +74,9 @@ namespace Rezervise.Application.Features.Owner.Businesses.Commands.UpdateMyBusin
 
                 if (hasDescription)
                     business.SetDescription(request.Description);
+
+                if (hasBuffer)
+                    business.SetAppointmentBufferMinutes(request.AppointmentBufferMinutes!.Value);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -84,7 +89,7 @@ namespace Rezervise.Application.Features.Owner.Businesses.Commands.UpdateMyBusin
                     business.Id.ToString(),
                     "OwnerUpdateBusiness",
                     oldValues,
-                    JsonSerializer.Serialize(new { business.Name, business.Description }),
+                    JsonSerializer.Serialize(new { business.Name, business.Description, business.AppointmentBufferMinutes }),
                     request.Reason,
                     _auditContext.CorrelationId,
                     _auditContext.IpAddress,

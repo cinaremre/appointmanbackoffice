@@ -494,6 +494,11 @@ namespace Rezervise.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("AppointmentBufferMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime2");
 
@@ -877,6 +882,61 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("BusinessServiceCategories", (string)null);
+                });
+
+            modelBuilder.Entity("Rezervise.Domain.Entities.BusinessSpecialClosure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("EndTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsFullDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("StartTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "StartDate", "EndDate");
+
+                    b.ToTable("BusinessSpecialClosures", (string)null);
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.BusinessSubscription", b =>
@@ -1941,6 +2001,12 @@ namespace Rezervise.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("BreakEndTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("BreakStartTime")
+                        .HasColumnType("bigint");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -4545,6 +4611,17 @@ namespace Rezervise.Infrastructure.Migrations
                     b.Navigation("ServiceCategory");
                 });
 
+            modelBuilder.Entity("Rezervise.Domain.Entities.BusinessSpecialClosure", b =>
+                {
+                    b.HasOne("Rezervise.Domain.Entities.Business", "Business")
+                        .WithMany("SpecialClosures")
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+                });
+
             modelBuilder.Entity("Rezervise.Domain.Entities.BusinessSubscription", b =>
                 {
                     b.HasOne("Rezervise.Domain.Entities.Business", "Business")
@@ -4996,6 +5073,8 @@ namespace Rezervise.Infrastructure.Migrations
                     b.Navigation("ServiceCategories");
 
                     b.Navigation("Services");
+
+                    b.Navigation("SpecialClosures");
 
                     b.Navigation("WorkingHours");
                 });

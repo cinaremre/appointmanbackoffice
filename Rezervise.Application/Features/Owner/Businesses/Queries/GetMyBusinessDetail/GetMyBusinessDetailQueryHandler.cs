@@ -76,6 +76,7 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
                     Id = business.Id,
                     Name = business.Name,
                     Description = business.Description,
+                    AppointmentBufferMinutes = business.AppointmentBufferMinutes,
                     IsActive = business.IsActive,
                     IsVerified = business.IsVerified,
                     Rating = business.Rating,

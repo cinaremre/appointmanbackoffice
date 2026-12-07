@@ -72,6 +72,8 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeeSpecialWor
                         Date = x.Date,
                         StartTime = x.StartTime,
                         EndTime = x.EndTime,
+                        BreakStartTime = x.BreakStartTime,
+                        BreakEndTime = x.BreakEndTime,
                         IsClosed = x.IsClosed
                     })
                     .ToList();

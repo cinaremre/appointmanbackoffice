@@ -69,7 +69,13 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecia
                     return Result<Guid>.Failure(
                         Error.Conflict("Bu tarih için zaten özel çalışma saati tanımlı."));
 
-                specialHour.Update(date, request.StartTime, request.EndTime, request.IsClosed);
+                specialHour.Update(
+                    date,
+                    request.StartTime,
+                    request.EndTime,
+                    request.IsClosed,
+                    request.BreakStartTime,
+                    request.BreakEndTime);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

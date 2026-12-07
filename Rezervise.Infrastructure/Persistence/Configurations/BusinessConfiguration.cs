@@ -178,6 +178,10 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             builder.Property(x => x.OwnerId)
                 .IsRequired();
 
+            builder.Property(x => x.AppointmentBufferMinutes)
+                .IsRequired()
+                .HasDefaultValue(0);
+
             builder.Property(x => x.CategoryId)
                 .IsRequired(false);
 
@@ -197,6 +201,11 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasMany(x => x.WorkingHours)
+                .WithOne(x => x.Business)
+                .HasForeignKey(x => x.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasMany(x => x.SpecialClosures)
                 .WithOne(x => x.Business)
                 .HasForeignKey(x => x.BusinessId)
                 .OnDelete(DeleteBehavior.Cascade);

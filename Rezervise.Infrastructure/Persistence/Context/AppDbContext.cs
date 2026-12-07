@@ -25,6 +25,7 @@ namespace Rezervise.Infrastructure.Persistence.Context
         public DbSet<User> Users { get; set; }
         public DbSet<BlacklistEntry> BlacklistEntries { get; set; }
         public DbSet<Business> Businesses { get; set; }
+        public DbSet<BusinessSpecialClosure> BusinessSpecialClosures { get; set; }
         public DbSet<BusinessCategory> BusinessCategories { get; set; }
         public DbSet<City> Cities { get; set; }
         public DbSet<District> Districts { get; set; }

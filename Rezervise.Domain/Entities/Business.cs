@@ -47,6 +47,13 @@ namespace Rezervise.Domain.Entities
         public int TotalReviews { get; private set; }
         public Guid OwnerId { get; private set; }
 
+        /// <summary>
+        /// Randevular arasında bırakılması gereken tampon süre (dakika).
+        /// Müsaitlik hesabında mevcut randevunun bitişine eklenir; böylece
+        /// iki randevu arasında en az bu kadar boşluk kalır.
+        /// </summary>
+        public int AppointmentBufferMinutes { get; private set; }
+
         public Guid? CategoryId { get; private set; }
         public BusinessCategory? Category { get; private set; }
 
@@ -57,6 +64,9 @@ namespace Rezervise.Domain.Entities
 
         private readonly List<WorkingHour> _workingHours = new();
         public IReadOnlyCollection<WorkingHour> WorkingHours => _workingHours.AsReadOnly();
+
+        private readonly List<BusinessSpecialClosure> _specialClosures = new();
+        public IReadOnlyCollection<BusinessSpecialClosure> SpecialClosures => _specialClosures.AsReadOnly();
 
         private readonly List<Appointment> _appointments = new();
         public IReadOnlyCollection<Appointment> Appointments => _appointments.AsReadOnly();
@@ -104,6 +114,7 @@ namespace Rezervise.Domain.Entities
             ClosedAt = null;
             Rating = 0;
             TotalReviews = 0;
+            AppointmentBufferMinutes = 0;
 
             AddDomainEvent(new BusinessCreatedEvent(Id, Name, OwnerId, BusinessType, email, Address, PhoneNumber, Email));
         }
@@ -626,6 +637,78 @@ namespace Rezervise.Domain.Entities
                 return false;
 
             return workingHour.IsWithinWorkingHours(start, end);
+        }
+
+        /// <summary>
+        /// Randevular arası tampon süreyi ayarlar. Negatif olamaz; aşırı
+        /// büyük değerler müsaitliği tamamen kapatacağından üst sınır uygulanır.
+        /// </summary>
+        public void SetAppointmentBufferMinutes(int minutes)
+        {
+            if (minutes < 0)
+                throw new DomainException("Randevu tampon süresi negatif olamaz.");
+
+            if (minutes > 240)
+                throw new DomainException("Randevu tampon süresi 240 dakikadan fazla olamaz.");
+
+            AppointmentBufferMinutes = minutes;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // ============= SPECIAL CLOSURE METHODS =============
+
+        public void AddSpecialClosure(BusinessSpecialClosure closure)
+        {
+            if (closure == null)
+                throw new ArgumentNullException(nameof(closure));
+
+            if (closure.BusinessId != Id)
+                throw new DomainException("Kapanış bu işletmeye ait değil.");
+
+            _specialClosures.Add(closure);
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void RemoveSpecialClosure(BusinessSpecialClosure closure)
+        {
+            if (closure == null)
+                throw new ArgumentNullException(nameof(closure));
+
+            if (!_specialClosures.Contains(closure))
+                throw new DomainException("Bu kapanış işletmede bulunamadı.");
+
+            _specialClosures.Remove(closure);
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public IReadOnlyCollection<BusinessSpecialClosure> GetActiveSpecialClosures()
+        {
+            return _specialClosures
+                .Where(c => !c.IsDeleted)
+                .OrderBy(c => c.StartDate)
+                .ToList()
+                .AsReadOnly();
+        }
+
+        /// <summary>
+        /// Verilen yerel zaman aralığında işletmeyi kapatan özel kapanış var mı?
+        /// </summary>
+        public bool IsClosedBySpecialClosure(DateTime localStart, DateTime localEnd)
+        {
+            return _specialClosures.Any(c => !c.IsDeleted && c.OverlapsWith(localStart, localEnd));
+        }
+
+        /// <summary>
+        /// Verilen yerel günün tamamını kapatan bir özel kapanış var mı?
+        /// Slot üretimini erkenden durdurmak için kullanılır.
+        /// </summary>
+        public bool IsFullyClosedOn(DateTime localDate)
+        {
+            var date = localDate.Date;
+            return _specialClosures.Any(c =>
+                !c.IsDeleted &&
+                c.IsFullDay &&
+                c.CoversDate(date));
         }
 
         // ============= RATING METHODS =============

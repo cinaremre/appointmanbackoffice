@@ -21,6 +21,9 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
 
         public string? Description { get; init; }
 
+        /// <summary>Randevular arasında bırakılan tampon süre (dakika).</summary>
+        public int AppointmentBufferMinutes { get; init; }
+
         public bool IsActive { get; init; }
 
         public bool IsVerified { get; init; }

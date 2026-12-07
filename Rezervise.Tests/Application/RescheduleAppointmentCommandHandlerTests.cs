@@ -112,6 +112,7 @@ public class RescheduleAppointmentCommandHandlerTests
             new FakeRepository<Service>(new[] { TestData.NewService(BusinessId, ServiceId, 30) }),
             new FakeRepository<Employee>(new[] { oldEmployee, newEmployee }),
             new FakeRepository<BlacklistEntry>(),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
             new FakeUnitOfWork(),
             clock,
             guard ?? new FakeBookingGuard(),

@@ -18,6 +18,12 @@ namespace Rezervise.Application.Features.Owner.Businesses.Commands.UpdateMyBusin
         /// <summary>Yeni açıklama; gönderildiyse güncellenir.</summary>
         public string? Description { get; set; }
 
+        /// <summary>
+        /// Randevular arası tampon süre (dakika). Gönderildiyse güncellenir;
+        /// 0 tamponu kaldırır, üst sınır 240 dakikadır.
+        /// </summary>
+        public int? AppointmentBufferMinutes { get; set; }
+
         /// <summary>Opsiyonel işlem gerekçesi; denetim kaydına yazılır.</summary>
         public string? Reason { get; set; }
     }

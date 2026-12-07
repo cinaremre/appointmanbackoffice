@@ -79,6 +79,7 @@ namespace Rezervise.BackOffice.Api.Controllers.Owner
                 BusinessId = businessId,
                 Name = body?.Name,
                 Description = body?.Description,
+                AppointmentBufferMinutes = body?.AppointmentBufferMinutes,
                 Reason = body?.Reason
             };
 
@@ -120,6 +121,9 @@ namespace Rezervise.BackOffice.Api.Controllers.Owner
             public string? Name { get; init; }
 
             public string? Description { get; init; }
+
+            /// <summary>Randevular arası tampon süre (dakika); 0-240.</summary>
+            public int? AppointmentBufferMinutes { get; init; }
 
             /// <summary>Opsiyonel işlem gerekçesi; denetim kaydına yazılır.</summary>
             public string? Reason { get; init; }

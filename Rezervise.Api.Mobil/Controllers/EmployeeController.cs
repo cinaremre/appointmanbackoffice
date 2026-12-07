@@ -653,6 +653,8 @@ namespace Rezervise.Api.Controllers
                 Date = body.Date,
                 StartTime = body.StartTime,
                 EndTime = body.EndTime,
+                BreakStartTime = body.BreakStartTime,
+                BreakEndTime = body.BreakEndTime,
                 IsClosed = body.IsClosed
             });
 
@@ -682,6 +684,8 @@ namespace Rezervise.Api.Controllers
                 Date = body.Date,
                 StartTime = body.StartTime,
                 EndTime = body.EndTime,
+                BreakStartTime = body.BreakStartTime,
+                BreakEndTime = body.BreakEndTime,
                 IsClosed = body.IsClosed
             });
 

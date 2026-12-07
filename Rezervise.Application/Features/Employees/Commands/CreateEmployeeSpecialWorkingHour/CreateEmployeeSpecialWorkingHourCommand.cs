@@ -19,5 +19,11 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployeeSpecia
         public TimeSpan StartTime { get; set; }
         public TimeSpan EndTime { get; set; }
         public bool IsClosed { get; set; }
+
+        /// <summary>Özel gün molası başlangıcı (opsiyonel).</summary>
+        public TimeSpan? BreakStartTime { get; set; }
+
+        /// <summary>Özel gün molası bitişi (opsiyonel).</summary>
+        public TimeSpan? BreakEndTime { get; set; }
     }
 }

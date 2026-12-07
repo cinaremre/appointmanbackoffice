@@ -15,13 +15,16 @@ public sealed class FakeBookingGuard : IAppointmentBookingGuard
         DateTime end,
         int fallbackDurationMinutes,
         Guid? excludeAppointmentId = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int bufferMinutes = 0)
     {
+        var buffer = Math.Max(0, bufferMinutes);
+        var candidateEnd = end.AddMinutes(buffer);
         var hasConflict = _conflicts.Any(c =>
             c.EmployeeId == employeeId &&
             (c.ExcludeId is null || c.ExcludeId != excludeAppointmentId) &&
-            c.Start < end &&
-            c.End > start);
+            c.Start < candidateEnd &&
+            c.End.AddMinutes(buffer) > start);
 
         return Task.FromResult(hasConflict);
     }

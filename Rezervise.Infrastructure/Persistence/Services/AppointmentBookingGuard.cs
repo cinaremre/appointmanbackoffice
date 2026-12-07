@@ -34,20 +34,28 @@ namespace Rezervise.Infrastructure.Persistence.Services
             DateTime end,
             int fallbackDurationMinutes,
             Guid? excludeAppointmentId = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            int bufferMinutes = 0)
         {
             // Soft delete global filtresi IgnoreQueryFilters ile kaldırıldığı için
             // silinmemiş kayıt koşulu açıkça uygulanır. Null exclude id SQL'de
             // "<> NULL" ile tüm satırları elediğinden HasValue ile korunur.
+            // Tampon iki tarafta da uygulanır: aday aralığın bitişine ve mevcut
+            // randevunun bitişine eklenir; aradaki boşluk en az tampon kadardır.
+            var buffer = Math.Max(0, bufferMinutes);
+            var candidateEndWithBuffer = end.AddMinutes(buffer);
+
             return _context.Appointments
                 .IgnoreQueryFilters()
                 .AnyAsync(
                     a => a.EmployeeId == employeeId
                          && !a.IsDeleted
                          && a.Status != EnumAppointmentStatus.Cancelled
+                         && a.Status != EnumAppointmentStatus.NoShow
                          && (!excludeAppointmentId.HasValue || a.Id != excludeAppointmentId.Value)
-                         && a.AppointmentDate < end
-                         && (a.EndTime ?? a.AppointmentDate.AddMinutes(fallbackDurationMinutes)) > start,
+                         && a.AppointmentDate < candidateEndWithBuffer
+                         && (a.EndTime ?? a.AppointmentDate.AddMinutes(fallbackDurationMinutes))
+                             .AddMinutes(buffer) > start,
                     cancellationToken);
         }
     }

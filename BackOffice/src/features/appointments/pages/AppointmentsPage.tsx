@@ -49,6 +49,22 @@ function formatDate(value?: string | null): string {
   return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString("tr-TR");
 }
 
+/** Backend çakışma türünü kullanıcıya okunur etikete çevirir. */
+function conflictLabel(type: string): string {
+  switch (type) {
+    case "Overlap":
+      return "Çakışma";
+    case "OutsideSchedule":
+      return "Mesai Dışı";
+    case "OnLeave":
+      return "İzin";
+    case "BusinessClosed":
+      return "İşletme Kapalı";
+    default:
+      return type || "Diğer";
+  }
+}
+
 /** ApiError'dan kullanıcıya uygun mesaj + traceId üretir. */
 function errorText(error: unknown): string {
   if (error instanceof ApiError) {
@@ -371,24 +387,33 @@ export function AppointmentsPage() {
                 <Table size="small" aria-label="çakışan randevular tablosu">
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ fontWeight: 600 }}>Randevu</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Tür</TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>Çalışan</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>Tarih</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>İşletme</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Aralık</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Adet</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Açıklama</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Randevular</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {conflictsQuery.data.items.map((conflict) => (
-                      <TableRow key={conflict.appointmentId} hover>
-                        <TableCell>
-                          <IdText value={conflict.appointmentId} />
-                        </TableCell>
+                    {conflictsQuery.data.items.map((conflict, index) => (
+                      <TableRow key={`${conflict.employeeId}-${conflict.appointmentDate}-${index}`} hover>
+                        <TableCell>{conflictLabel(conflict.conflictType)}</TableCell>
                         <TableCell>
                           <IdText value={conflict.employeeId} />
                         </TableCell>
-                        <TableCell>{formatDate(conflict.appointmentDate)}</TableCell>
                         <TableCell>
-                          <IdText value={conflict.businessId} />
+                          {formatDate(conflict.appointmentDate)}
+                          {conflict.endTime ? ` - ${formatDate(conflict.endTime)}` : ""}
+                        </TableCell>
+                        <TableCell>{conflict.count}</TableCell>
+                        <TableCell>{conflict.message || "-"}</TableCell>
+                        <TableCell>
+                          <Stack spacing={0.25}>
+                            {conflict.appointmentIds.map((id) => (
+                              <IdText key={id} value={id} />
+                            ))}
+                          </Stack>
                         </TableCell>
                       </TableRow>
                     ))}

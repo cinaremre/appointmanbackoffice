@@ -28,6 +28,7 @@ export interface OwnedBusinessDetail extends OwnedBusinessListItem {
   activeServiceCount: number;
   employeeCount: number;
   todaysAppointmentCount: number;
+  appointmentBufferMinutes: number;
 }
 
 // === Dashboard (BusinessDashboardDto + DailySalesSummaryDto) ===

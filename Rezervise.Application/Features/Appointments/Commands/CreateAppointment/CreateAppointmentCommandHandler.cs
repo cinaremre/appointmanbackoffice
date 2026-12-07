@@ -5,6 +5,7 @@ using Rezervise.Application.Common.Diagnostics;
 using Rezervise.Application.Common.Errors;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
+using Rezervise.Domain.Availability;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
@@ -24,6 +25,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<BlacklistEntry> _blacklistRepository;
         private readonly IRepository<IdempotencyRecord> _idempotencyRepository;
+        private readonly IRepository<EmployeeSpecialWorkingHour> _specialHourRepository;
         private readonly IAppointmentBookingGuard _bookingGuard;
         private readonly IDateTimeService _dateTimeService;
         private readonly IUnitOfWork _unitOfWork;
@@ -38,6 +40,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
             IRepository<User> userRepository,
             IRepository<BlacklistEntry> blacklistRepository,
             IRepository<IdempotencyRecord> idempotencyRepository,
+            IRepository<EmployeeSpecialWorkingHour> specialHourRepository,
             IAppointmentBookingGuard bookingGuard,
             IDateTimeService dateTimeService,
             IUnitOfWork unitOfWork,
@@ -51,6 +54,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
             _userRepository = userRepository;
             _blacklistRepository = blacklistRepository;
             _idempotencyRepository = idempotencyRepository;
+            _specialHourRepository = specialHourRepository;
             _bookingGuard = bookingGuard;
             _dateTimeService = dateTimeService;
             _unitOfWork = unitOfWork;
@@ -93,7 +97,8 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                     var business = await _businessRepository.GetByIdWithIncludesAsync(
                         request.BusinessId,
                         token,
-                        b => b.WorkingHours);
+                        b => b.WorkingHours,
+                        b => b.SpecialClosures);
 
                     if (business is null)
                         return Result<Guid>.Failure(Error.NotFound("İşletme", request.BusinessId.ToString()));
@@ -149,16 +154,29 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
 
                     // 7. Çalışma saati kontrolü. İstek UTC anıdır; mesai saatleri işletme
                     //    yerel duvar saatinde tutulur. Tüm aralık yerel zamanda kontrol edilir.
+                    //    Sıra: işletme kapalı günü → çalışan override → haftalık → işletme.
                     var start = request.AppointmentDate;
                     var durationMinutes = service.DurationInMinutes;
                     var end = start.AddMinutes(durationMinutes);
                     var localStart = _dateTimeService.ToBusinessLocalTime(start);
                     var localEnd = localStart.AddMinutes(durationMinutes);
 
-                    if (!business.IsOpenDuring(localStart, localEnd))
-                        return Result<Guid>.Failure(Error.BusinessRule("İşletme bu saatte çalışmıyor."));
+                    if (business.IsClosedBySpecialClosure(localStart, localEnd))
+                        return Result<Guid>.Failure(Error.BusinessRule("İşletme bu tarihte kapalı."));
 
-                    if (!employee.IsWorkingDuring(localStart, localEnd))
+                    var specialHours = await _specialHourRepository.FindAsync(
+                        s => s.EmployeeId == request.EmployeeId &&
+                             s.Date == localStart.Date &&
+                             !s.IsDeleted,
+                        token);
+
+                    var effectiveDay = AvailabilityPolicy.ResolveEffectiveDay(
+                        business, employee, specialHours.FirstOrDefault(), localStart.Date);
+
+                    if (effectiveDay is null)
+                        return Result<Guid>.Failure(Error.BusinessRule("İşletme veya çalışan bu gün kapalı."));
+
+                    if (!effectiveDay.Covers(localStart, localEnd))
                         return Result<Guid>.Failure(Error.BusinessRule("Çalışan bu saatte çalışmıyor."));
 
                     if (employee.IsOnApprovedTimeOff(localStart, localEnd))
@@ -180,7 +198,8 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                         end,
                         durationMinutes,
                         excludeAppointmentId: null,
-                        cancellationToken: token);
+                        cancellationToken: token,
+                        bufferMinutes: business.AppointmentBufferMinutes);
 
                     if (hasConflict)
                         return Result<Guid>.Failure(ConcurrencyErrors.BookingConflict());

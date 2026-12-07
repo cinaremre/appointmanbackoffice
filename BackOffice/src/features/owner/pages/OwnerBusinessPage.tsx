@@ -34,6 +34,11 @@ import { activeText, formatDateTime } from "../types";
 const businessEditSchema = z.object({
   name: z.string().trim().min(3, "İşletme adı en az 3 karakter olmalı."),
   description: z.string().trim().max(1000, "Açıklama en fazla 1000 karakter olabilir."),
+  appointmentBufferMinutes: z
+    .number()
+    .int("Tampon süre tam sayı olmalı.")
+    .min(0, "Tampon süre negatif olamaz.")
+    .max(240, "Tampon süre en fazla 240 dakika olabilir."),
 });
 
 type BusinessEditForm = z.infer<typeof businessEditSchema>;
@@ -79,14 +84,18 @@ export function OwnerBusinessPage() {
 
   const { control, handleSubmit, reset } = useForm<BusinessEditForm>({
     resolver: zodResolver(businessEditSchema),
-    defaultValues: { name: "", description: "" },
+    defaultValues: { name: "", description: "", appointmentBufferMinutes: 0 },
   });
 
   // Detay yüklenince form alanları sunucu verisiyle eşitlenir.
   useEffect(() => {
     const detail = detailQuery.data;
     if (!detail) return;
-    reset({ name: detail.name, description: detail.description ?? "" });
+    reset({
+      name: detail.name,
+      description: detail.description ?? "",
+      appointmentBufferMinutes: detail.appointmentBufferMinutes ?? 0,
+    });
   }, [detailQuery.data, reset]);
 
   const onEditSubmit = (values: BusinessEditForm): void => {
@@ -116,6 +125,7 @@ export function OwnerBusinessPage() {
         { label: "Aktif Hizmet Sayısı", value: String(detail.activeServiceCount) },
         { label: "Çalışan Sayısı", value: String(detail.employeeCount) },
         { label: "Bugünkü Randevu", value: String(detail.todaysAppointmentCount) },
+        { label: "Randevu Tamponu (dk)", value: String(detail.appointmentBufferMinutes ?? 0) },
         { label: "Kayıt Tarihi", value: formatDateTime(detail.createdAt) },
       ]
     : [];
@@ -215,6 +225,28 @@ export function OwnerBusinessPage() {
                             helperText={
                               fieldState.error?.message ?? "İşletme hakkında kısa açıklama."
                             }
+                          />
+                        )}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12 }}>
+                      <Controller
+                        control={control}
+                        name="appointmentBufferMinutes"
+                        render={({ field, fieldState }) => (
+                          <TextField
+                            label="Randevu Tamponu (dakika)"
+                            type="number"
+                            fullWidth
+                            value={field.value}
+                            onChange={(event) => field.onChange(Number(event.target.value))}
+                            onBlur={field.onBlur}
+                            error={fieldState.error !== undefined}
+                            helperText={
+                              fieldState.error?.message ??
+                              "Ardışık randevular arasında bırakılacak boşluk (0-240)."
+                            }
+                            slotProps={{ htmlInput: { min: 0, max: 240, step: 5 } }}
                           />
                         )}
                       />

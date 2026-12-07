@@ -487,4 +487,141 @@ public class AdminAppointmentTests
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value!);
     }
+
+    [Fact]
+    public async Task GetAdminAppointmentConflicts_ShouldDetectRealIntervalOverlap()
+    {
+        var day = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Utc);
+        var first = TestData.NewAppointment(
+            Guid.NewGuid(), CustomerId, BusinessId, ServiceId, EmployeeId,
+            day.AddHours(10), endTime: day.AddHours(10).AddMinutes(30));
+        var second = TestData.NewAppointment(
+            Guid.NewGuid(), CustomerId, BusinessId, ServiceId, EmployeeId,
+            day.AddHours(10).AddMinutes(15), endTime: day.AddHours(10).AddMinutes(45));
+
+        var sut = new GetAdminAppointmentConflictsQueryHandler(
+            new FakeRepository<Appointment>(new[] { first, second }));
+
+        var result = await sut.Handle(
+            new GetAdminAppointmentConflictsQuery { BusinessId = BusinessId, Date = day },
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var conflict = Assert.Single(result.Value!);
+        Assert.Equal("Overlap", conflict.ConflictType);
+        Assert.Equal(2, conflict.Count);
+        Assert.Equal(new[] { first.Id, second.Id }.OrderBy(id => id), conflict.AppointmentIds);
+    }
+
+    [Fact]
+    public async Task GetAdminAppointmentConflicts_ShouldReportAppointmentOutsideSchedule()
+    {
+        // 2026-11-23 Pazartesi; yerel saat UTC+3.
+        var day = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Utc);
+        var appointment = TestData.NewAppointment(
+            Guid.NewGuid(), CustomerId, BusinessId, ServiceId, EmployeeId,
+            day.AddHours(10), endTime: day.AddHours(10).AddMinutes(30));
+
+        var business = TestData.NewBusiness(Guid.NewGuid(), BusinessId);
+        TestData.AddBusinessWorkingHour(business, DayOfWeek.Monday, TimeSpan.FromHours(9), TimeSpan.FromHours(18));
+
+        var employee = TestData.NewEmployee(BusinessId, EmployeeId);
+        TestData.AddEmployeeWorkingHour(employee, DayOfWeek.Monday, TimeSpan.FromHours(9), TimeSpan.FromHours(11));
+
+        var sut = new GetAdminAppointmentConflictsQueryHandler(
+            new FakeRepository<Appointment>(new[] { appointment }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<Employee>(new[] { employee }),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
+            new StubDateTimeService(day));
+
+        var result = await sut.Handle(
+            new GetAdminAppointmentConflictsQuery { BusinessId = BusinessId, Date = day },
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var conflict = Assert.Single(result.Value!);
+        Assert.Equal("OutsideSchedule", conflict.ConflictType);
+        Assert.Equal(appointment.Id, Assert.Single(conflict.AppointmentIds));
+    }
+
+    [Fact]
+    public async Task GetAdminAppointmentConflicts_ShouldReportAppointmentOnLeave()
+    {
+        var day = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Utc);
+        // Yerel 10:00 (UTC 07:00).
+        var appointment = TestData.NewAppointment(
+            Guid.NewGuid(), CustomerId, BusinessId, ServiceId, EmployeeId,
+            day.AddHours(7), endTime: day.AddHours(7).AddMinutes(30));
+
+        var business = TestData.NewBusiness(Guid.NewGuid(), BusinessId);
+        TestData.AddBusinessWorkingHour(business, DayOfWeek.Monday, TimeSpan.FromHours(9), TimeSpan.FromHours(18));
+
+        var employee = TestData.NewEmployee(BusinessId, EmployeeId);
+        TestData.AddEmployeeWorkingHour(employee, DayOfWeek.Monday, TimeSpan.FromHours(9), TimeSpan.FromHours(18));
+
+        var timeOff = new EmployeeTimeOff(
+            employee.Id,
+            BusinessId,
+            new DateTime(2026, 11, 23, 9, 0, 0),
+            new DateTime(2026, 11, 23, 12, 0, 0),
+            isFullDay: false,
+            EnumTimeOffType.Vacation,
+            CustomerId);
+        timeOff.Approve("owner");
+        employee.AddTimeOff(timeOff);
+
+        var sut = new GetAdminAppointmentConflictsQueryHandler(
+            new FakeRepository<Appointment>(new[] { appointment }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<Employee>(new[] { employee }),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
+            new StubDateTimeService(day));
+
+        var result = await sut.Handle(
+            new GetAdminAppointmentConflictsQuery { BusinessId = BusinessId, Date = day },
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var conflict = Assert.Single(result.Value!);
+        Assert.Equal("OnLeave", conflict.ConflictType);
+    }
+
+    [Fact]
+    public async Task GetAdminAppointmentConflicts_ShouldReportAppointmentDuringBusinessClosure()
+    {
+        var day = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Utc);
+        // Yerel 13:00 (UTC 10:00).
+        var appointment = TestData.NewAppointment(
+            Guid.NewGuid(), CustomerId, BusinessId, ServiceId, EmployeeId,
+            day.AddHours(10), endTime: day.AddHours(10).AddMinutes(30));
+
+        var business = TestData.NewBusiness(Guid.NewGuid(), BusinessId);
+        TestData.AddBusinessWorkingHour(business, DayOfWeek.Monday, TimeSpan.FromHours(9), TimeSpan.FromHours(18));
+        business.AddSpecialClosure(new BusinessSpecialClosure(
+            BusinessId,
+            new DateTime(2026, 11, 23),
+            new DateTime(2026, 11, 23),
+            isFullDay: false,
+            startTime: TimeSpan.FromHours(12),
+            endTime: TimeSpan.FromHours(14)));
+
+        var employee = TestData.NewEmployee(BusinessId, EmployeeId);
+        TestData.AddEmployeeWorkingHour(employee, DayOfWeek.Monday, TimeSpan.FromHours(9), TimeSpan.FromHours(18));
+
+        var sut = new GetAdminAppointmentConflictsQueryHandler(
+            new FakeRepository<Appointment>(new[] { appointment }),
+            new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<Employee>(new[] { employee }),
+            new FakeRepository<EmployeeSpecialWorkingHour>(),
+            new StubDateTimeService(day));
+
+        var result = await sut.Handle(
+            new GetAdminAppointmentConflictsQuery { BusinessId = BusinessId, Date = day },
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var conflict = Assert.Single(result.Value!);
+        Assert.Equal("BusinessClosed", conflict.ConflictType);
+    }
 }

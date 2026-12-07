@@ -27,6 +27,14 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .HasConversion(TimeSpanTicksConverter.Instance)
                 .IsRequired();
 
+            builder.Property(x => x.BreakStartTime)
+                .HasConversion(TimeSpanTicksConverter.Instance)
+                .IsRequired(false);
+
+            builder.Property(x => x.BreakEndTime)
+                .HasConversion(TimeSpanTicksConverter.Instance)
+                .IsRequired(false);
+
             builder.Property(x => x.IsClosed)
                 .IsRequired()
                 .HasDefaultValue(false);

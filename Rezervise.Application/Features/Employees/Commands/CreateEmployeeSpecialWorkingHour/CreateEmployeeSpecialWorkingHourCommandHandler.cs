@@ -64,7 +64,13 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployeeSpecia
 
                 var specialHour = request.IsClosed
                     ? CreateClosed(employee.Id, date)
-                    : new EmployeeSpecialWorkingHour(employee.Id, date, request.StartTime, request.EndTime);
+                    : new EmployeeSpecialWorkingHour(
+                        employee.Id,
+                        date,
+                        request.StartTime,
+                        request.EndTime,
+                        request.BreakStartTime,
+                        request.BreakEndTime);
 
                 await _specialHourRepository.AddAsync(specialHour, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -54,10 +54,14 @@ export interface AppointmentDetail extends AppointmentListItem {
 
 /** GET /appointments/conflicts öğesi. */
 export interface AppointmentConflict {
-  appointmentId: string;
+  businessId: string;
   employeeId: string;
   appointmentDate: string;
-  businessId: string;
+  endTime?: string | null;
+  conflictType: string;
+  message: string;
+  count: number;
+  appointmentIds: string[];
 }
 
 /** GET /appointments sorgu parametreleri. */

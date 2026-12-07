@@ -29,6 +29,7 @@ namespace Rezervise.Application.Common.Abstractions
             DateTime end,
             int fallbackDurationMinutes,
             Guid? excludeAppointmentId = null,
-            CancellationToken cancellationToken = default);
+            CancellationToken cancellationToken = default,
+            int bufferMinutes = 0);
     }
 }

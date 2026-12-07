@@ -1,6 +1,8 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
+using Rezervise.Domain.Availability;
 using Rezervise.Domain.Entities;
+using Rezervise.Domain.Enums;
 using Rezervise.Domain.Interfaces;
 using MediatR;
 
@@ -36,8 +38,6 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
             try
             {
                 // 1. İşletmenin aktif ve randevu kabul eden çalışanlarını getir.
-                //    Navigasyonlar yüklenmezse domain kontrolleri sessizce yanlış sonuç verir:
-                //    CanProvideService() her zaman false döner ve sonuç listesi boşalır.
                 var employees = await _employeeRepository.FindWithIncludesAsync(
                     e => e.BusinessId == request.BusinessId &&
                          e.IsActive &&
@@ -46,8 +46,8 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
                     new[]
                     {
                         nameof(Employee.EmployeeServices),   // CanProvideService
-                        nameof(Employee.WorkingHours),       // IsWorkingOn
-                        nameof(Employee.TimeOffs),           // IsOnTimeOff
+                        nameof(Employee.WorkingHours),       // haftalık takvim
+                        nameof(Employee.TimeOffs),           // izin
                         nameof(Employee.Business)            // BusinessName
                     },
                     cancellationToken);
@@ -62,35 +62,37 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
                         .ToList();
                 }
 
-                // 3. Tarih filtresi - çalışma saati, izin ve çakışma kontrolü
+                // 3. Tarih filtresi - çalışma saati, izin, kapanış ve çakışma kontrolü
                 if (request.AppointmentDate.HasValue && request.ServiceId.HasValue)
                 {
                     var service = await _serviceRepository.GetByIdAsync(request.ServiceId.Value, cancellationToken);
                     if (service is null)
                         return Result<List<EmployeeDto>>.Failure(Error.NotFound("Hizmet", request.ServiceId.Value.ToString()));
 
-                    // İşletme mesaisi yalnızca çalışanın kendi mesai kaydı yoksa devreye girer.
                     var businesses = await _businessRepository.FindWithIncludesAsync(
                         b => b.Id == request.BusinessId && !b.IsDeleted,
-                        new[] { nameof(Business.WorkingHours) },
+                        new[] { nameof(Business.WorkingHours), nameof(Business.SpecialClosures) },
                         cancellationToken);
 
                     var business = businesses.FirstOrDefault();
+                    if (business is null)
+                        return Result<List<EmployeeDto>>.Failure(
+                            Error.NotFound("İşletme", request.BusinessId.ToString()));
 
                     var appointmentDate = request.AppointmentDate.Value;
 
-                    // The API receives UTC instants, büt opening hours are stored as local
-                    // wall-clock time-of-day. Comparing against the raw UTC value would shift
-                    // every availability decision by the configured offset.
+                    // API UTC anı alır; mesai saatleri işletmenin yerel duvar saatidir.
                     var businessLocalStart = _dateTimeService.ToBusinessLocalTime(appointmentDate);
                     var businessLocalEnd = businessLocalStart.AddMinutes(service.DurationInMinutes);
 
-                    // Conflict detection keeps using UTC because appointments are persisted in UTC.
+                    // Tam gün işletme kapanışı tüm çalışanları eler.
+                    if (business.IsFullyClosedOn(businessLocalStart.Date))
+                        return Result<List<EmployeeDto>>.Success(new List<EmployeeDto>());
+
+                    // Çakışma kontrolü UTC anında yapılır.
                     var startTime = appointmentDate;
                     var endTime = startTime.AddMinutes(service.DurationInMinutes);
 
-                    // Çalışma saati ve izin kontrolleri bellekte yapılır; navigasyonlar zaten yüklü.
-                    // O güne özel çalışma saati normal haftalık takvimin önüne geçer.
                     var candidateEmployeeIds = availableEmployees.Select(e => e.Id).ToList();
                     var specialHours = await _specialHourRepository.FindAsync(
                         s => candidateEmployeeIds.Contains(s.EmployeeId) &&
@@ -106,7 +108,20 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
                         .Where(e =>
                         {
                             specialByEmployee.TryGetValue(e.Id, out var special);
-                            return IsScheduled(e, business, special, businessLocalStart, businessLocalEnd);
+
+                            var effectiveDay = AvailabilityPolicy.ResolveEffectiveDay(
+                                business, e, special, businessLocalStart.Date);
+
+                            if (effectiveDay is null)
+                                return false;
+
+                            if (!effectiveDay.Covers(businessLocalStart, businessLocalEnd))
+                                return false;
+
+                            if (business.IsClosedBySpecialClosure(businessLocalStart, businessLocalEnd))
+                                return false;
+
+                            return !e.IsOnApprovedTimeOff(businessLocalStart, businessLocalEnd);
                         })
                         .ToList();
 
@@ -116,16 +131,19 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
                     }
                     else
                     {
-                        // Çakışma kontrolü tek sorguda yapılır: çalışan basına sorgu (N+1) yerine 1 sorgu.
+                        // Çakışma kontrolü tek sorguda yapılır: çalışan başına sorgu (N+1) yerine 1 sorgu.
                         var candidateIds = scheduleEligible.Select(e => e.Id).ToList();
 
                         // No-show ve iptal edilmiş randevular saati işgal etmez.
-                        var conflicts = await _appointmentRepository.FindAsync(
+                        var conflicts = await _appointmentRepository.FindWithIncludesAsync(
                             a => candidateIds.Contains(a.EmployeeId) &&
-                                 a.Status != Domain.Enums.EnumAppointmentStatus.Cancelled &&
-                                 a.Status != Domain.Enums.EnumAppointmentStatus.NoShow &&
-                                 a.AppointmentDate < endTime &&
-                                 a.AppointmentDate.AddMinutes(a.Service.DurationInMinutes) > startTime,
+                                 a.Status != EnumAppointmentStatus.Cancelled &&
+                                 a.Status != EnumAppointmentStatus.NoShow &&
+                                 !a.IsDeleted &&
+                                 a.AppointmentDate < endTime.AddMinutes(business.AppointmentBufferMinutes) &&
+                                 (a.EndTime ?? a.AppointmentDate.AddMinutes(service.DurationInMinutes))
+                                     .AddMinutes(business.AppointmentBufferMinutes) > startTime,
+                            new[] { nameof(Appointment.Service) },
                             cancellationToken);
 
                         var busyEmployeeIds = conflicts.Select(a => a.EmployeeId).ToHashSet();
@@ -167,38 +185,6 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
                 return Result<List<EmployeeDto>>.Failure(
                     Error.Internal("Müsait çalışanlar getirilirken bir hata oluştu.", ex.Message));
             }
-        }
-
-        /// <summary>
-        /// Çalışanın verilen yerel zaman aralığında görevli olup olmadığını belirler.
-        /// Çalışanın kendi mesai kaydı yoksa işletme mesaisi esas alınır; aksi halde
-        /// mesai kaydı olmayan çalışanlar hiçbir zaman müsait dönmez.
-        /// </summary>
-        /// <param name="employee">Kontrol edilecek çalışan.</param>
-        /// <param name="business">İşletme (mesai saatleri yüklü olmalı).</param>
-        /// <param name="localStart">İşletme yerel saatinde aralık başlangıcı.</param>
-        /// <param name="localEnd">İşletme yerel saatinde aralık bitişi.</param>
-        /// <returns>Çalışan bu aralığı verebiliyorsa true.</returns>
-        private static bool IsScheduled(
-            Employee employee,
-            Business? business,
-            EmployeeSpecialWorkingHour? specialHour,
-            DateTime localStart,
-            DateTime localEnd)
-        {
-            if (employee.IsOnTimeOff(localStart))
-                return false;
-
-            if (specialHour is not null)
-            {
-                return !specialHour.IsClosed &&
-                       localStart.TimeOfDay >= specialHour.StartTime &&
-                       localEnd.TimeOfDay <= specialHour.EndTime;
-            }
-
-            return employee.WorkingHours.Count > 0
-                ? employee.IsWorkingOn(localStart)
-                : business?.IsOpenDuring(localStart, localEnd) == true;
         }
     }
 }
