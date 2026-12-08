@@ -22,6 +22,122 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
         public static readonly Guid Emp12Id = Guid.Parse("c1000012-0000-0000-0000-000000000012");
         public static readonly Guid Emp13Id = Guid.Parse("c1000013-0000-0000-0000-000000000013");
 
+        /// <summary>
+        /// Yetkilendirme modülü seed personası. Tüm self-servis yetki bayraklarını
+        /// ve onay şartlarını tek bir matriste toplar. <see cref="AuthorizationScenarios"/>
+        /// bu personayı hesabı olan çalışanlara bağlar; unit testler matrisin ürün
+        /// gereksinimleriyle uyumunu doğrular (EmployeeAuthorizationSeedTests).
+        /// </summary>
+        public sealed record EmployeeAuthorizationScenario(
+            string Persona,
+            bool CanListEmployees,
+            bool CanCreateEmployee,
+            bool CanCreateEmployeeAccount,
+            bool CanEditAllWorkingHours,
+            bool CanEditOwnWorkingHours,
+            bool CanAddLeaveForOthers,
+            bool CanRequestOwnLeave,
+            bool CanEditOthersLeaves,
+            bool CanEditOwnLeaves,
+            bool CanEditOthersSpecialHours,
+            bool CanEditOwnSpecialHours,
+            bool RequireApprovalForOwnLeave,
+            bool RequireApprovalForOwnSpecialHours)
+        {
+            /// <summary>Personayı verilen çalışanın yetki bayraklarına uygular.</summary>
+            public void ApplyTo(Employee employee)
+            {
+                employee.SetPermissions(
+                    canListEmployees: CanListEmployees,
+                    canCreateEmployee: CanCreateEmployee,
+                    canCreateEmployeeAccount: CanCreateEmployeeAccount,
+                    canEditAllWorkingHours: CanEditAllWorkingHours,
+                    canEditOwnWorkingHours: CanEditOwnWorkingHours,
+                    canAddLeaveForOthers: CanAddLeaveForOthers,
+                    canRequestOwnLeave: CanRequestOwnLeave,
+                    canEditOthersLeaves: CanEditOthersLeaves,
+                    canEditOwnLeaves: CanEditOwnLeaves,
+                    canEditOthersSpecialHours: CanEditOthersSpecialHours,
+                    canEditOwnSpecialHours: CanEditOwnSpecialHours,
+                    requireApprovalForOwnLeave: RequireApprovalForOwnLeave,
+                    requireApprovalForOwnSpecialHours: RequireApprovalForOwnSpecialHours);
+            }
+        }
+
+        /// <summary>
+        /// Hasan: tam yetkili. Tüm self-servis işlemleri onay beklemeden yapar
+        /// (ücretli hesap ve geniş yetki matrisi senaryosu).
+        /// </summary>
+        public static readonly EmployeeAuthorizationScenario FullManager = new(
+            Persona: "Tam yetkili çalışan (Hasan)",
+            CanListEmployees: true,
+            CanCreateEmployee: true,
+            CanCreateEmployeeAccount: true,
+            CanEditAllWorkingHours: true,
+            CanEditOwnWorkingHours: true,
+            CanAddLeaveForOthers: true,
+            CanRequestOwnLeave: true,
+            CanEditOthersLeaves: true,
+            CanEditOwnLeaves: true,
+            CanEditOthersSpecialHours: true,
+            CanEditOwnSpecialHours: true,
+            RequireApprovalForOwnLeave: false,
+            RequireApprovalForOwnSpecialHours: false);
+
+        /// <summary>
+        /// Selin: kısıtlı. Listeleme ve kendi kayıtlarını yönetme yetkisi var;
+        /// başkalarının kayıtlarına dokunamaz ve kendi izin/özel saat
+        /// değişiklikleri yönetici onayına düşer.
+        /// </summary>
+        public static readonly EmployeeAuthorizationScenario RestrictedEmployee = new(
+            Persona: "Kısıtlı çalışan (Selin)",
+            CanListEmployees: true,
+            CanCreateEmployee: false,
+            CanCreateEmployeeAccount: false,
+            CanEditAllWorkingHours: false,
+            CanEditOwnWorkingHours: true,
+            CanAddLeaveForOthers: false,
+            CanRequestOwnLeave: true,
+            CanEditOthersLeaves: false,
+            CanEditOwnLeaves: true,
+            CanEditOthersSpecialHours: false,
+            CanEditOwnSpecialHours: true,
+            RequireApprovalForOwnLeave: true,
+            RequireApprovalForOwnSpecialHours: true);
+
+        /// <summary>
+        /// Kaan: minimal. Yalnızca kendi izin talebini oluşturabilir; hiçbir
+        /// düzenleme yetkisi yoktur ve tüm talepleri onaya düşer.
+        /// </summary>
+        public static readonly EmployeeAuthorizationScenario MinimalEmployee = new(
+            Persona: "Minimal çalışan (Kaan)",
+            CanListEmployees: false,
+            CanCreateEmployee: false,
+            CanCreateEmployeeAccount: false,
+            CanEditAllWorkingHours: false,
+            CanEditOwnWorkingHours: false,
+            CanAddLeaveForOthers: false,
+            CanRequestOwnLeave: true,
+            CanEditOthersLeaves: false,
+            CanEditOwnLeaves: false,
+            CanEditOthersSpecialHours: false,
+            CanEditOwnSpecialHours: false,
+            RequireApprovalForOwnLeave: true,
+            RequireApprovalForOwnSpecialHours: true);
+
+        /// <summary>
+        /// Hesabı olan çalışanlar ve bu çalışanlara uygulanan yetki personası.
+        /// Yalnızca giriş hesabı bulunan çalışanlar bağlanır; diğer çalışanlar
+        /// varsayılan (tümü kapalı, onay şartları açık) durumda kalır.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<Guid, EmployeeAuthorizationScenario> AuthorizationScenarios =
+            new Dictionary<Guid, EmployeeAuthorizationScenario>
+            {
+                [Emp1Id] = FullManager,
+                [Emp4Id] = RestrictedEmployee,
+                [Emp6Id] = MinimalEmployee
+            };
+
         public static async Task SeedAsync(AppDbContext context, ILogger logger)
         {
             if (await context.Employees.AnyAsync())
@@ -93,56 +209,15 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             selin.LinkToUser(selinUser);
             kaan.LinkToUser(kaanUser);
 
-            // Yetkilendirme modülü seed senaryoları:
-            // - Hasan: tam yetkili. Kendi işlerini onay beklemeden yapar.
-            // - Selin: kısıtlı. Listeleyebilir, kendi saat/izinlerini düzenleyebilir;
-            //   ancak kendi izin ve özel saat değişiklikleri onaya düşer.
-            // - Kaan: minimal. Yalnızca kendi izin talebini oluşturabilir; düzenleme
-            //   yetkisi yoktur ve talebi her zaman onaya düşer.
-            hasan.SetPermissions(
-                canListEmployees: true,
-                canCreateEmployee: true,
-                canCreateEmployeeAccount: true,
-                canEditAllWorkingHours: true,
-                canEditOwnWorkingHours: true,
-                canAddLeaveForOthers: true,
-                canRequestOwnLeave: true,
-                canEditOthersLeaves: true,
-                canEditOwnLeaves: true,
-                canEditOthersSpecialHours: true,
-                canEditOwnSpecialHours: true,
-                requireApprovalForOwnLeave: false,
-                requireApprovalForOwnSpecialHours: false);
-
-            selin.SetPermissions(
-                canListEmployees: true,
-                canCreateEmployee: false,
-                canCreateEmployeeAccount: false,
-                canEditAllWorkingHours: false,
-                canEditOwnWorkingHours: true,
-                canAddLeaveForOthers: false,
-                canRequestOwnLeave: true,
-                canEditOthersLeaves: false,
-                canEditOwnLeaves: true,
-                canEditOthersSpecialHours: false,
-                canEditOwnSpecialHours: true,
-                requireApprovalForOwnLeave: true,
-                requireApprovalForOwnSpecialHours: true);
-
-            kaan.SetPermissions(
-                canListEmployees: false,
-                canCreateEmployee: false,
-                canCreateEmployeeAccount: false,
-                canEditAllWorkingHours: false,
-                canEditOwnWorkingHours: false,
-                canAddLeaveForOthers: false,
-                canRequestOwnLeave: true,
-                canEditOthersLeaves: false,
-                canEditOwnLeaves: false,
-                canEditOthersSpecialHours: false,
-                canEditOwnSpecialHours: false,
-                requireApprovalForOwnLeave: true,
-                requireApprovalForOwnSpecialHours: true);
+            // Yetkilendirme modülü seed senaryoları: her persona tek bir yetki
+            // matrisi olarak tanımlanır ve unit testlerle doğrulanır.
+            // - Hasan (Emp1): tam yetkili, kendi işlerini onay beklemeden yapar.
+            // - Selin (Emp4): kısıtlı, kendi izin/özel saat değişiklikleri onaya düşer.
+            // - Kaan (Emp6): minimal, yalnızca kendi izin talebini oluşturabilir.
+            foreach (var (employeeId, scenario) in AuthorizationScenarios)
+            {
+                scenario.ApplyTo(employees.First(e => e.Id == employeeId));
+            }
 
             await context.SaveChangesAsync();
 

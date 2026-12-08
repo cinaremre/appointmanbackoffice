@@ -85,7 +85,7 @@ public class EmployeePermissionMatrixTests
         var employee = TestData.NewEmployee(BusinessId);
         employee.LinkToUser(TestData.NewUser(EmployeeUserId));
 
-        var result = await CreateHandler(employee, EmployeeUserId)
+        var result = await CreateHandler(EmployeeUserId, employee)
             .Handle(NewWorkingHoursRequest(employee.Id), CancellationToken.None);
 
         Assert.True(result.IsFailure);
@@ -99,7 +99,7 @@ public class EmployeePermissionMatrixTests
         employee.LinkToUser(TestData.NewUser(EmployeeUserId));
         employee.SetPermission(EnumEmployeePermission.CanEditOwnWorkingHours, true);
 
-        var result = await CreateHandler(employee, EmployeeUserId)
+        var result = await CreateHandler(EmployeeUserId, employee)
             .Handle(NewWorkingHoursRequest(employee.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -114,7 +114,7 @@ public class EmployeePermissionMatrixTests
         // Baska kullanici, yalnizca kendi saat yetkisi var.
         employee.SetPermission(EnumEmployeePermission.CanEditOwnWorkingHours, true);
 
-        var result = await CreateHandler(employee, OtherUserId)
+        var result = await CreateHandler(OtherUserId, employee)
             .Handle(NewWorkingHoursRequest(employee.Id), CancellationToken.None);
 
         Assert.True(result.IsFailure);
@@ -122,27 +122,48 @@ public class EmployeePermissionMatrixTests
     }
 
     [Fact]
-    public async Task UpdateWorkingHours_OthersWithCanEditAll_Succeeds()
+    public async Task UpdateWorkingHours_TargetEmployeeFlags_DoNotAuthorizeCaller()
     {
-        var employee = TestData.NewEmployee(BusinessId);
-        employee.LinkToUser(TestData.NewUser(EmployeeUserId));
-        employee.SetPermission(EnumEmployeePermission.CanEditAllWorkingHours, true);
+        // Yetki bayrakları hedef çalışanın değil, işlemi yapan aktörün
+        // kaydındadır. Hedef çalışanın geniş yetkisi başkasına izin vermez.
+        var target = TestData.NewEmployee(BusinessId);
+        target.SetPermission(EnumEmployeePermission.CanEditAllWorkingHours, true);
 
-        var result = await CreateHandler(employee, OtherUserId)
-            .Handle(NewWorkingHoursRequest(employee.Id), CancellationToken.None);
+        var result = await CreateHandler(OtherUserId, target)
+            .Handle(NewWorkingHoursRequest(target.Id), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("FORBIDDEN", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task UpdateWorkingHours_OthersWithCallerCanEditAll_Succeeds()
+    {
+        var target = TestData.NewEmployee(BusinessId);
+        var caller = TestData.NewEmployee(BusinessId);
+        caller.LinkToUser(TestData.NewUser(OtherUserId));
+        caller.SetPermission(EnumEmployeePermission.CanEditAllWorkingHours, true);
+
+        var result = await CreateHandler(OtherUserId, target, caller)
+            .Handle(NewWorkingHoursRequest(target.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
     }
 
     private static UpdateEmployeeWorkingHoursCommandHandler CreateHandler(
-        Employee employee,
-        Guid callerUserId)
-        => new(
-            new FakeRepository<Employee>(new[] { employee }),
+        Guid callerUserId,
+        params Employee[] employees)
+    {
+        var workingHourRepository = new FakeRepository<EmployeeWorkingHour>(
+            employees.SelectMany(e => e.WorkingHours));
+
+        return new(
+            new FakeRepository<Employee>(employees),
             new FakeRepository<Business>(new[] { TestData.NewBusiness(OwnerId, BusinessId) }),
-            new FakeRepository<EmployeeWorkingHour>(employee.WorkingHours),
+            workingHourRepository,
             new FakeUnitOfWork(),
             TestCurrentUserService.For(callerUserId, "Employee"));
+    }
 
     private static UpdateEmployeeWorkingHoursCommand NewWorkingHoursRequest(Guid employeeId) => new()
     {

@@ -6,8 +6,20 @@ using Microsoft.Extensions.Logging;
 
 namespace Rezervise.Infrastructure.Persistence.SeedData
 {
+    /// <summary>
+    /// Yetkilendirme modülü izin senaryoları. Tüm yaşam döngüsü durumlarını
+    /// (onaylı, onay bekleyen, reddedilen, iptal edilen) ve onaylı izin
+    /// düzenlemesinin çalışan/sahip ayrımını tek bir test edilebilir listede
+    /// üretir. Gerçek ekleme <see cref="SeedAsync"/> içinde yapılır.
+    /// </summary>
     public static class EmployeeTimeOffSeed
     {
+        /// <summary>Çalışanın onaylı izni düzenlemesi sonrası kullanılan gerekçe.</summary>
+        public const string EmployeeEditedApprovedReason = "Çalışan düzenlemesi (yeniden onaya düştü)";
+
+        /// <summary>İşletme sahibinin onaylı izni düzenlemesi sonrası kullanılan gerekçe.</summary>
+        public const string OwnerEditedApprovedReason = "Yönetici düzenlemesi (onaylı kaldı)";
+
         public static async Task SeedAsync(AppDbContext context, ILogger logger)
         {
             if (await context.EmployeeTimeOffs.AnyAsync())
@@ -16,37 +28,49 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
                 return;
             }
 
-            var today = DateTime.UtcNow.Date;
+            var timeOffs = BuildScenario(DateTime.UtcNow.Date);
 
+            await context.EmployeeTimeOffs.AddRangeAsync(timeOffs);
+            await context.SaveChangesAsync();
+
+            logger.LogInformation("EmployeeTimeOffs seed edildi: {Count} kayıt", timeOffs.Count);
+        }
+
+        /// <summary>
+        /// Sabit bir referans güne göre tüm izin senaryolarını üretir. Seed akışı
+        /// ve unit testler aynı üreticiyi kullanır; böylece testler seed verisinin
+        /// gerçekten kapsadığı durumları doğrular.
+        /// </summary>
+        public static List<EmployeeTimeOff> BuildScenario(DateTime today)
+        {
             var timeOffs = new List<EmployeeTimeOff>
             {
-                // Emre Genc: 3 gunluk yillik izin. Yonetici olusturdugu icin
-                // onay sarti aranmaz, dogrudan onayli baslar.
+                // Yönetici oluşturduğu için onay şartı aranmaz, doğrudan onaylı başlar.
                 CreateTimeOff(EmployeeSeed.Emp2Id, BusinessSeed.Biz1Id, UserSeed.Owner1Id,
                     today.AddDays(3), today.AddDays(5),
-                    EnumTimeOffType.Vacation, "Yıllık izin", requiresApproval: false),
+                    EnumTimeOffType.Vacation, "Yıllık izin (yönetici)", requiresApproval: false),
 
-                // Buse Sanat: 1 gunluk hastalik izni (yonetici olusturdu).
+                // Buse Sanat: 1 günlük hastalık izni (yönetici oluşturdu).
                 CreateTimeOff(EmployeeSeed.Emp7Id, BusinessSeed.Biz3Id, UserSeed.Owner3Id,
                     today.AddDays(1), today.AddDays(2),
-                    EnumTimeOffType.SickLeave, "Grip", requiresApproval: false),
+                    EnumTimeOffType.SickLeave, "Grip (yönetici)", requiresApproval: false),
 
-                // Dr. Cem: 5 gunluk tatil (yonetici olusturdu).
+                // Dr. Cem: 5 günlük tatil (yönetici oluşturdu).
                 CreateTimeOff(EmployeeSeed.Emp11Id, BusinessSeed.Biz5Id, UserSeed.Owner2Id,
                     today.AddDays(10), today.AddDays(14),
-                    EnumTimeOffType.Vacation, "Tatil", requiresApproval: false),
+                    EnumTimeOffType.Vacation, "Tatil (yönetici)", requiresApproval: false),
 
-                // Hasan kendi izin talebini olusturdu: yonetici onayi bekliyor.
+                // Hasan kendi izin talebini oluşturdu: yönetici onayı bekliyor.
                 CreateTimeOff(EmployeeSeed.Emp1Id, BusinessSeed.Biz1Id, UserSeed.EmployeeUser1Id,
                     today.AddDays(7), today.AddDays(8),
-                    EnumTimeOffType.PersonalLeave, "Kendi talebi", requiresApproval: true),
+                    EnumTimeOffType.PersonalLeave, "Kendi talebi (onay bekliyor)", requiresApproval: true),
 
-                // Selin kendi izin talebini olusturdu: yonetici onayi bekliyor.
+                // Selin kendi izin talebini oluşturdu: yönetici onayı bekliyor.
                 CreateTimeOff(EmployeeSeed.Emp4Id, BusinessSeed.Biz2Id, UserSeed.EmployeeUser2Id,
                     today.AddDays(9), today.AddDays(9),
-                    EnumTimeOffType.PersonalLeave, "Kişisel işler", requiresApproval: true),
+                    EnumTimeOffType.PersonalLeave, "Kişisel işler (onay bekliyor)", requiresApproval: true),
 
-                // Kaan'in talebi yonetici tarafindan reddedildi (gerekce ile).
+                // Kaan'ın talebi yönetici tarafından reddedildi (gerekçe ile).
                 CreateRejected(EmployeeSeed.Emp6Id, BusinessSeed.Biz3Id, UserSeed.EmployeeUser3Id,
                     UserSeed.Owner3Id, today.AddDays(12), today.AddDays(12),
                     EnumTimeOffType.Vacation, "Reddedilen talep", "Yoğunluk nedeniyle uygun değil"),
@@ -57,20 +81,45 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
                     EnumTimeOffType.Vacation, "İptal edilen izin")
             };
 
-            await context.EmployeeTimeOffs.AddRangeAsync(timeOffs);
-            await context.SaveChangesAsync();
+            // Onaylı izni çalışan düzenledi: kayıt yeniden onaya düşer (Pending).
+            var editedByEmployee = CreateTimeOff(EmployeeSeed.Emp4Id, BusinessSeed.Biz2Id,
+                UserSeed.EmployeeUser2Id, today.AddDays(16), today.AddDays(16),
+                EnumTimeOffType.PersonalLeave, EmployeeEditedApprovedReason, requiresApproval: false);
+            editedByEmployee.Update(
+                editedByEmployee.StartDate,
+                editedByEmployee.EndDate,
+                isFullDay: true,
+                EnumTimeOffType.PersonalLeave,
+                EmployeeEditedApprovedReason,
+                actorIsOwner: false,
+                editorUserId: UserSeed.EmployeeUser2Id);
+            timeOffs.Add(editedByEmployee);
 
-            logger.LogInformation("EmployeeTimeOffs seed edildi: {Count} kayıt", timeOffs.Count);
+            // Onaylı izni işletme sahibi düzenledi: kayıt onaylı kalır (Approved).
+            var editedByOwner = CreateTimeOff(EmployeeSeed.Emp1Id, BusinessSeed.Biz1Id,
+                UserSeed.EmployeeUser1Id, today.AddDays(20), today.AddDays(21),
+                EnumTimeOffType.Vacation, OwnerEditedApprovedReason, requiresApproval: false);
+            editedByOwner.Update(
+                editedByOwner.StartDate,
+                editedByOwner.EndDate,
+                isFullDay: true,
+                EnumTimeOffType.Vacation,
+                OwnerEditedApprovedReason,
+                actorIsOwner: true,
+                editorUserId: UserSeed.Owner1Id);
+            timeOffs.Add(editedByOwner);
+
+            return timeOffs;
         }
 
         /// <summary>
-        /// Izin kaydi olusturur ve onay akisina sokar. Onay sarti yoksa kayit
-        /// dogrudan onayli, varsa onay bekleyen durumda baslar.
+        /// İzin kaydı oluşturur ve onay akışına sokar. Onay şartı yoksa kayıt
+        /// doğrudan onaylı, varsa onay bekleyen durumda başlar.
         /// </summary>
         private static EmployeeTimeOff CreateTimeOff(Guid employeeId, Guid businessId, Guid createdByUserId,
             DateTime start, DateTime end, EnumTimeOffType type, string reason, bool requiresApproval)
         {
-            // Tam gun izin: son gunun sonuna kadar (bitis dahil).
+            // Tam gün izin: son günün sonuna kadar (bitiş dahil).
             var normalizedStart = start.Date;
             var normalizedEnd = end.Date.AddDays(1).AddTicks(-1);
 
@@ -82,7 +131,7 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             return timeOff;
         }
 
-        /// <summary>Onay bekleyen talebi yonetici adina reddeder.</summary>
+        /// <summary>Onay bekleyen talebi yönetici adına reddeder.</summary>
         private static EmployeeTimeOff CreateRejected(Guid employeeId, Guid businessId, Guid createdByUserId,
             Guid reviewerUserId, DateTime start, DateTime end, EnumTimeOffType type,
             string reason, string rejectionReason)
@@ -94,14 +143,16 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             return timeOff;
         }
 
-        /// <summary>Iptal edilmis izin kaydi olusturur.</summary>
+        /// <summary>İptal edilmiş izin kaydı oluşturur.</summary>
         private static EmployeeTimeOff CreateCancelled(Guid employeeId, Guid businessId, Guid createdByUserId,
             DateTime start, DateTime end, EnumTimeOffType type, string reason)
         {
             var timeOff = CreateTimeOff(employeeId, businessId, createdByUserId,
                 start, end, type, reason, requiresApproval: false);
 
-            timeOff.Cancel(createdByUserId);
+            // Uygulama katmanındaki iptal akışıyla aynı overload kullanılır:
+            // iptal edilen kayıt soft-delete edilir ve denetimde görünür.
+            timeOff.Cancel(createdByUserId.ToString());
             return timeOff;
         }
     }

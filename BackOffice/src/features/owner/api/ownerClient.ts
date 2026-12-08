@@ -95,6 +95,18 @@ export async function ownerPostItem<T>(path: string, body?: unknown): Promise<T 
   return envelope.data;
 }
 
+/** Owner PUT mutation (tam güncelleme). */
+export async function ownerPutItem<T>(path: string, body?: unknown): Promise<T | null> {
+  const envelope = await ownerRequest<T>(path, { method: "PUT", body });
+  return envelope.data;
+}
+
+/** Owner DELETE mutation. */
+export async function ownerDeleteItem<T>(path: string): Promise<T | null> {
+  const envelope = await ownerRequest<T>(path, { method: "DELETE" });
+  return envelope.data;
+}
+
 /** Owner PATCH mutation. */
 export async function ownerPatchItem<T>(path: string, body?: unknown): Promise<T | null> {
   const envelope = await ownerRequest<T>(path, { method: "PATCH", body });

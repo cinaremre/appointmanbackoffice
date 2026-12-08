@@ -54,13 +54,18 @@ namespace Rezervise.Application.Features.Employees.Queries.GetEmployeePermission
                 var isSelf = employee.IsSelf(callerId);
 
                 // Baska calisanin yetkilerini gormek icin yonetici olmak veya
-                // calisan listeleme yetkisine sahip olmak gerekir.
-                if (!isManager && !isSelf &&
-                    !EmployeeAuthorizationHelper.HasPermission(
-                        employee, isManager, Domain.Enums.EnumEmployeePermission.CanListEmployees))
+                // aktorun kendi kaydinda calisan listeleme yetkisine sahip
+                // olmak gerekir. Hedef calisanin bayragi yetki kaynagi degildir.
+                if (!isManager && !isSelf)
                 {
-                    return Result<EmployeePermissionsDto>.Failure(
-                        Error.Forbidden("Bu çalışanın yetkilerini görüntüleme yetkiniz yok."));
+                    var caller = await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                        _employeeRepository, callerId, employee.BusinessId, cancellationToken);
+
+                    if (caller is null || !caller.CanListEmployees)
+                    {
+                        return Result<EmployeePermissionsDto>.Failure(
+                            Error.Forbidden("Bu çalışanın yetkilerini görüntüleme yetkiniz yok."));
+                    }
                 }
 
                 // Isletme yoneticisi tum islemleri yapabilir (plan K4 kurali);

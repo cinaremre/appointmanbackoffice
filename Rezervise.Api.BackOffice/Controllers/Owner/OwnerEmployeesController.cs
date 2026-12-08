@@ -103,6 +103,14 @@ namespace Rezervise.BackOffice.Api.Controllers.Owner
                 CanManageOwnTimeOffs = body.CanManageOwnTimeOffs,
                 CanManageOwnSpecialWorkingHours = body.CanManageOwnSpecialWorkingHours,
                 SpecialWorkingHourApprovalRequired = body.SpecialWorkingHourApprovalRequired,
+                CanCreateEmployee = body.CanCreateEmployee,
+                CanCreateEmployeeAccount = body.CanCreateEmployeeAccount,
+                CanEditAllWorkingHours = body.CanEditAllWorkingHours,
+                CanAddLeaveForOthers = body.CanAddLeaveForOthers,
+                CanEditOthersLeaves = body.CanEditOthersLeaves,
+                CanEditOthersSpecialHours = body.CanEditOthersSpecialHours,
+                CanEditOwnLeaves = body.CanEditOwnLeaves,
+                RequireApprovalForOwnLeave = body.RequireApprovalForOwnLeave,
                 Reason = body.Reason
             }, cancellationToken);
 
@@ -529,6 +537,9 @@ namespace Rezervise.BackOffice.Api.Controllers.Owner
 
             /// <summary>Başka çalışanın izinlerini düzenleme yetkisi.</summary>
             public bool? CanEditOthersLeaves { get; init; }
+
+            /// <summary>Kendi izinlerini düzenleme yetkisi.</summary>
+            public bool? CanEditOwnLeaves { get; init; }
 
             /// <summary>Başka çalışanın özel çalışma saatlerini düzenleme yetkisi.</summary>
             public bool? CanEditOthersSpecialHours { get; init; }

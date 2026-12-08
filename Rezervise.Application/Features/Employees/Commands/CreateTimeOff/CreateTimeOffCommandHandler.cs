@@ -57,15 +57,19 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateTimeOff
 
                 // Kendi adina izin talebi her calisan icin serbesttir; talep
                 // onay sartina gore yoneticiye duser. Baska calisan adina izin
-                // icin CanAddLeaveForOthers gerekir (yonetici her zaman yetkili).
-                if (!isSelf)
+                // icin aktorun kendi kaydindaki CanAddLeaveForOthers gerekir
+                // (yonetici her zaman yetkili).
+                if (!isSelf && !isManager)
                 {
-                    var permissionError = EmployeeAuthorizationHelper.EnsurePermission(
-                        employee, isManager, EnumEmployeePermission.CanAddLeaveForOthers,
-                        "Bu çalışan adına izin oluşturma yetkiniz yok.");
+                    var caller = await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                        _employeeRepository, callerId, employee.BusinessId, cancellationToken);
 
-                    if (permissionError is not null)
-                        return Result<Guid>.Failure(permissionError);
+                    if (caller is null ||
+                        !caller.HasPermission(EnumEmployeePermission.CanAddLeaveForOthers))
+                    {
+                        return Result<Guid>.Failure(
+                            Error.Forbidden("Bu çalışan adına izin oluşturma yetkiniz yok."));
+                    }
                 }
 
                 var (start, end) = Normalize(request.StartDate, request.EndDate, request.IsFullDay);

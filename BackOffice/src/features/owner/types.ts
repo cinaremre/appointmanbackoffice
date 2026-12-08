@@ -108,19 +108,97 @@ export interface OwnerEmployeeListItem {
   id: string;
   firstName: string;
   lastName: string;
+  title?: string | null;
   phoneNumber: string;
+  email?: string | null;
   isActive: boolean;
+  /** Yönetici tarafından verilen/iptal edilen self-servis yetkiler. */
+  canListEmployees: boolean;
+  canManageOwnWorkingHours: boolean;
+  canManageOwnTimeOffs: boolean;
+  canManageOwnSpecialWorkingHours: boolean;
+  specialWorkingHourApprovalRequired: boolean;
+  canCreateEmployee: boolean;
+  canCreateEmployeeAccount: boolean;
+  canEditAllWorkingHours: boolean;
+  canAddLeaveForOthers: boolean;
+  canEditOthersLeaves: boolean;
+  canEditOwnLeaves: boolean;
+  canEditOthersSpecialHours: boolean;
+  requireApprovalForOwnLeave: boolean;
 }
+
+/** Yetki güncelleme isteği; null alanlar mevcut değeri korur. */
+export type OwnerEmployeePermissionsRequest = Partial<
+  Pick<
+    OwnerEmployeeListItem,
+    | "canListEmployees"
+    | "canManageOwnWorkingHours"
+    | "canManageOwnTimeOffs"
+    | "canManageOwnSpecialWorkingHours"
+    | "specialWorkingHourApprovalRequired"
+    | "canCreateEmployee"
+    | "canCreateEmployeeAccount"
+    | "canEditAllWorkingHours"
+    | "canAddLeaveForOthers"
+    | "canEditOthersLeaves"
+    | "canEditOwnLeaves"
+    | "canEditOthersSpecialHours"
+    | "requireApprovalForOwnLeave"
+  >
+> & { reason?: string | null };
 
 /** GET /owner/businesses/{id}/time-offs öğesi; status sayısaldır. */
 export interface OwnerTimeOffListItem {
   id: string;
   employeeId: string;
+  employeeName: string;
   startDate: string;
   endDate: string;
-  /** 0=Pending, 1=Approved, 2=Rejected. */
+  isFullDay: boolean;
+  /** EnumTimeOffType sayısal değeri. */
+  type: number;
+  /** 0=Pending, 1=Approved, 2=Rejected, 3=Cancelled. */
   status: number;
   reason?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+  approvedBy?: string | null;
+}
+
+/** İzin oluşturma/düzenleme isteği. */
+export interface OwnerTimeOffRequest {
+  startDate: string;
+  endDate: string;
+  isFullDay: boolean;
+  type: number;
+  reason?: string | null;
+}
+
+/** Çalışan oluşturma isteği (isteğe bağlı giriş hesabıyla). */
+export interface OwnerCreateEmployeeRequest {
+  firstName: string;
+  lastName: string;
+  title?: string | null;
+  bio?: string | null;
+  phoneNumber: string;
+  email?: string | null;
+  displayOrder?: number;
+  createAccount: boolean;
+  accountEmail?: string | null;
+  password?: string | null;
+}
+
+/** Özel çalışma saati oluşturma/düzenleme isteği. */
+export interface OwnerSpecialWorkingHourRequest {
+  /** YYYY-MM-DD (yerel takvim günü). */
+  date: string;
+  /** "HH:mm" veya "HH:mm:ss"; ASP.NET TimeSpan bağlar. */
+  startTime: string;
+  endTime: string;
+  breakStartTime?: string | null;
+  breakEndTime?: string | null;
+  isClosed: boolean;
 }
 
 /**
@@ -258,11 +336,12 @@ export const APPOINTMENT_STATUS_OPTIONS: ReadonlyArray<{ value: string; label: s
   { value: "4", label: "NoShow" },
 ];
 
-/** İzin durumu: 0=Beklemede, 1=Onaylandı, 2=Reddedildi. */
+/** İzin durumu: 0=Beklemede, 1=Onaylandı, 2=Reddedildi, 3=İptal edildi. */
 export const TIME_OFF_STATUS_LABELS: Record<number, string> = {
   0: "Beklemede",
   1: "Onaylandı",
   2: "Reddedildi",
+  3: "İptal Edildi",
 };
 
 export const TIME_OFF_STATUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
@@ -270,7 +349,32 @@ export const TIME_OFF_STATUS_OPTIONS: ReadonlyArray<{ value: string; label: stri
   { value: "0", label: "Beklemede" },
   { value: "1", label: "Onaylandı" },
   { value: "2", label: "Reddedildi" },
+  { value: "3", label: "İptal Edildi" },
 ];
+
+/** EnumTimeOffType: 0=Vacation, 1=SickLeave, 2=PersonalLeave, 3=PublicHoliday, 4=UnpaidLeave, 99=Other. */
+export const TIME_OFF_TYPE_LABELS: Record<number, string> = {
+  0: "Yıllık İzin",
+  1: "Hastalık İzni",
+  2: "Kişisel İzin",
+  3: "Resmi Tatil",
+  4: "Ücretsiz İzin",
+  99: "Diğer",
+};
+
+export const TIME_OFF_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "0", label: "Yıllık İzin" },
+  { value: "1", label: "Hastalık İzni" },
+  { value: "2", label: "Kişisel İzin" },
+  { value: "3", label: "Resmi Tatil" },
+  { value: "4", label: "Ücretsiz İzin" },
+  { value: "99", label: "Diğer" },
+];
+
+/** İzin türü etiketi (0-4, 99). */
+export function timeOffTypeLabel(raw: number | string | null | undefined): string {
+  return ownerLabelFor(raw, TIME_OFF_TYPE_LABELS);
+}
 
 /** EnumApprovalStatus: 0=Pending, 1=Approved, 2=Rejected (özel saat onayı). */
 export const APPROVAL_STATUS_LABELS: Record<number, string> = {

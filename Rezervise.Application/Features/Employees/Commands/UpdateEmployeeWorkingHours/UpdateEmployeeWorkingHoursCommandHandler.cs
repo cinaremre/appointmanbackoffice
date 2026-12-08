@@ -59,25 +59,28 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkin
                 var isManager = EmployeeAuthorizationHelper.IsBusinessManager(_currentUser, business.OwnerId);
                 var isSelf = employee.IsSelf(_currentUser.UserId);
 
-                // Kendi saatleri: CanEditOwnWorkingHours. Baska calisanin saatleri:
-                // CanEditAllWorkingHours. Isletme yoneticisi her ikisinde de yetkilidir.
-                if (isSelf)
+                // Kendi saatleri: aktörün CanEditOwnWorkingHours yetkisi. Başka
+                // çalışanın saatleri: aktörün CanEditAllWorkingHours yetkisi.
+                // İşletme yöneticisi her ikisinde de yetkilidir.
+                if (!isManager)
                 {
-                    var ownError = EmployeeAuthorizationHelper.EnsurePermission(
-                        employee, isManager, EnumEmployeePermission.CanEditOwnWorkingHours,
-                        "Kendi çalışma saatlerinizi düzenleme yetkiniz yok.");
+                    var permissionSource = isSelf
+                        ? employee
+                        : await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                            _employeeRepository, _currentUser.UserId.Value,
+                            employee.BusinessId, cancellationToken);
 
-                    if (ownError is not null)
-                        return Result<Guid>.Failure(ownError);
-                }
-                else
-                {
-                    var othersError = EmployeeAuthorizationHelper.EnsurePermission(
-                        employee, isManager, EnumEmployeePermission.CanEditAllWorkingHours,
-                        "Bu çalışanın çalışma saatlerini düzenleme yetkiniz yok.");
+                    var requiredPermission = isSelf
+                        ? EnumEmployeePermission.CanEditOwnWorkingHours
+                        : EnumEmployeePermission.CanEditAllWorkingHours;
 
-                    if (othersError is not null)
-                        return Result<Guid>.Failure(othersError);
+                    if (permissionSource is null ||
+                        !permissionSource.HasPermission(requiredPermission))
+                    {
+                        return Result<Guid>.Failure(Error.Forbidden(isSelf
+                            ? "Kendi çalışma saatlerinizi düzenleme yetkiniz yok."
+                            : "Bu çalışanın çalışma saatlerini düzenleme yetkiniz yok."));
+                    }
                 }
 
                 // 3. Mevcut saatleri kaldır (koleksiyondan çıkar + fiziksel sil).

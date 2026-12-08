@@ -62,18 +62,28 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecia
                     return Result<Guid>.Failure(
                         Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
 
-                // Kendi kaydi: CanEditOwnSpecialHours; baska calisanin kaydi:
-                // CanEditOthersSpecialHours. Isletme yoneticisi her zaman yetkilidir.
-                var specialHourPermissionDenied = !EmployeeAuthorizationHelper.HasPermission(
-                    employee,
-                    isManager,
-                    isSelf
-                        ? Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOwnSpecialHours
-                        : Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOthersSpecialHours);
+                // Kendi kaydi: aktörün CanEditOwnSpecialHours yetkisi; başka
+                // çalışanın kaydı: aktörün CanEditOthersSpecialHours yetkisi.
+                // İşletme yöneticisi her zaman yetkilidir.
+                if (!isManager)
+                {
+                    var permissionSource = isSelf
+                        ? employee
+                        : await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                            _employeeRepository, _currentUser.UserId.Value,
+                            employee.BusinessId, cancellationToken);
 
-                if (specialHourPermissionDenied)
-                    return Result<Guid>.Failure(
-                        Error.Forbidden("Özel çalışma saati güncelleme yetkiniz yok."));
+                    var requiredPermission = isSelf
+                        ? Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOwnSpecialHours
+                        : Rezervise.Domain.Enums.EnumEmployeePermission.CanEditOthersSpecialHours;
+
+                    if (permissionSource is null ||
+                        !permissionSource.HasPermission(requiredPermission))
+                    {
+                        return Result<Guid>.Failure(
+                            Error.Forbidden("Özel çalışma saati güncelleme yetkiniz yok."));
+                    }
+                }
 
                 var date = request.Date.Date;
 

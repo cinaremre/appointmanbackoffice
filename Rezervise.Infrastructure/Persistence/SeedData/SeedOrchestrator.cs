@@ -124,6 +124,7 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
                 await context.Notifications.ExecuteDeleteAsync();
                 await context.Appointments.ExecuteDeleteAsync();
                 await context.EmployeeTimeOffs.ExecuteDeleteAsync();
+                await context.EmployeeSpecialWorkingHours.ExecuteDeleteAsync();
                 await context.EmployeeWorkingHours.ExecuteDeleteAsync();
                 await context.EmployeeServices.ExecuteDeleteAsync();
                 await context.Employees.ExecuteDeleteAsync();

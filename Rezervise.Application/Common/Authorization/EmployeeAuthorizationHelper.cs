@@ -2,6 +2,7 @@ using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Enums;
+using Rezervise.Domain.Interfaces;
 
 namespace Rezervise.Application.Common.Authorization
 {
@@ -23,6 +24,32 @@ namespace Rezervise.Application.Common.Authorization
         /// <param name="businessOwnerId">İşletme sahibinin kullanıcı kimliği.</param>
         public static bool IsBusinessManager(ICurrentUserService currentUser, Guid businessOwnerId)
             => CallerAuthorization.CanActForBusiness(currentUser, businessOwnerId);
+
+        /// <summary>
+        /// Çağıran kullanıcının işletmedeki çalışan kaydını bulur. Yetki
+        /// bayrakları hedef çalışanın değil, işlemi yapan aktörün kaydında
+        /// tutulur; bu yüzden başka çalışan adına yapılan işlemlerde aktörün
+        /// kaydı bu metotla çözülür.
+        /// </summary>
+        /// <param name="employeeRepository">Çalışan deposu.</param>
+        /// <param name="callerUserId">JWT'den gelen aktör kimliği.</param>
+        /// <param name="businessId">İşlemin yapıldığı işletme.</param>
+        /// <param name="cancellationToken">İptal belirteci.</param>
+        /// <returns>Aktörün çalışan kaydı; bulunamazsa null.</returns>
+        public static async Task<Employee?> FindCallerEmployeeAsync(
+            IRepository<Employee> employeeRepository,
+            Guid callerUserId,
+            Guid businessId,
+            CancellationToken cancellationToken = default)
+        {
+            var callers = await employeeRepository.FindAsync(
+                e => e.BusinessId == businessId &&
+                     e.UserId == callerUserId &&
+                     !e.IsDeleted,
+                cancellationToken);
+
+            return callers.FirstOrDefault();
+        }
 
         /// <summary>
         /// Aktör bu çalışan için verilen yetkiye sahip mi? İşletme yöneticisi

@@ -3,6 +3,7 @@ using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Employees.Commands.ActivateEmployee;
+using Rezervise.Application.Features.Employees.Commands.ApproveEmployeeSpecialWorkingHour;
 using Rezervise.Application.Features.Employees.Commands.ApproveTimeOff;
 using Rezervise.Application.Features.Employees.Commands.CancelTimeOff;
 using Rezervise.Application.Features.Employees.Commands.CreateEmployee;
@@ -12,14 +13,17 @@ using Rezervise.Application.Features.Employees.Commands.DeactivateEmployee;
 using Rezervise.Application.Features.Employees.Commands.DeleteEmployeeSpecialWorkingHour;
 using Rezervise.Application.Features.Employees.Commands.DeleteTimeOff;
 using Rezervise.Application.Features.Employees.Commands.LinkEmployeeAccount;
+using Rezervise.Application.Features.Employees.Commands.RejectEmployeeSpecialWorkingHour;
 using Rezervise.Application.Features.Employees.Commands.RejectTimeOff;
 using Rezervise.Application.Features.Employees.Commands.RemoveEmployeeAccount;
+using Rezervise.Application.Features.Employees.Commands.SetEmployeePermissions;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployee;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeSpecialWorkingHour;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Commands.UpdateTimeOff;
 using Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees;
+using Rezervise.Application.Features.Employees.Queries.GetBusinessSpecialWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeAccount;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeById;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeePermissions;
@@ -249,6 +253,49 @@ namespace Rezervise.Api.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden, result);
 
             return NotFound(result);
+        }
+
+        /// <summary>
+        /// Çalışanın self-servis yetkilerini günceller. Mobil uygulamada yalnızca
+        /// işletme yöneticisi bu ucu kullanır; kapsam ve yetki handler'da doğrulanır.
+        /// Null bırakılan alanlar mevcut değeri korur.
+        /// </summary>
+        [HttpPut("~/api/businesses/{businessId}/employees/{employeeId}/permissions")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> SetPermissions(
+            Guid businessId,
+            Guid employeeId,
+            [FromBody] SetEmployeePermissionsRequest body)
+        {
+            var result = await _mediator.Send(new SetEmployeePermissionsCommand
+            {
+                BusinessId = businessId,
+                EmployeeId = employeeId,
+                CanListEmployees = body.CanListEmployees,
+                CanManageOwnWorkingHours = body.CanManageOwnWorkingHours,
+                CanManageOwnTimeOffs = body.CanManageOwnTimeOffs,
+                CanManageOwnSpecialWorkingHours = body.CanManageOwnSpecialWorkingHours,
+                SpecialWorkingHourApprovalRequired = body.SpecialWorkingHourApprovalRequired,
+                CanCreateEmployee = body.CanCreateEmployee,
+                CanCreateEmployeeAccount = body.CanCreateEmployeeAccount,
+                CanEditAllWorkingHours = body.CanEditAllWorkingHours,
+                CanAddLeaveForOthers = body.CanAddLeaveForOthers,
+                CanEditOthersLeaves = body.CanEditOthersLeaves,
+                CanEditOthersSpecialHours = body.CanEditOthersSpecialHours,
+                CanEditOwnLeaves = body.CanEditOwnLeaves,
+                RequireApprovalForOwnLeave = body.RequireApprovalForOwnLeave,
+                Reason = body.Reason
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            return BadRequest(result);
         }
 
         [HttpGet("business/{businessId}")]
@@ -737,7 +784,120 @@ namespace Rezervise.Api.Controllers
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
+        /// <summary>
+        /// İşletmenin tüm çalışanlarının tarihe özel çalışma saatlerini listeler.
+        /// Mobil onay/takvim ekranı içindir; yalnızca işletme yöneticisi.
+        /// </summary>
+        [HttpGet("~/api/businesses/{businessId}/special-working-hours")]
+        [ProducesResponseType(typeof(Result<List<BusinessSpecialWorkingHourDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<BusinessSpecialWorkingHourDto>>), StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetBusinessSpecialWorkingHours(
+            Guid businessId,
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null)
+        {
+            var result = await _mediator.Send(new GetBusinessSpecialWorkingHoursQuery
+            {
+                BusinessId = businessId,
+                StartDate = startDate,
+                EndDate = endDate
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Çalışanın onay bekleyen özel çalışma saatini onaylar. Yalnızca işletme yöneticisi.
+        /// </summary>
+        [HttpPost("~/api/businesses/{businessId}/employees/{employeeId}/special-working-hours/{specialWorkingHourId}/approve")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> ApproveSpecialWorkingHour(
+            Guid businessId,
+            Guid employeeId,
+            Guid specialWorkingHourId)
+        {
+            var result = await _mediator.Send(new ApproveEmployeeSpecialWorkingHourCommand
+            {
+                BusinessId = businessId,
+                EmployeeId = employeeId,
+                SpecialWorkingHourId = specialWorkingHourId
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Çalışanın özel çalışma saatini reddeder (soft delete). Yalnızca işletme yöneticisi.
+        /// </summary>
+        [HttpPost("~/api/businesses/{businessId}/employees/{employeeId}/special-working-hours/{specialWorkingHourId}/reject")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> RejectSpecialWorkingHour(
+            Guid businessId,
+            Guid employeeId,
+            Guid specialWorkingHourId,
+            [FromBody] SpecialWorkingHourDecisionRequest? body)
+        {
+            var result = await _mediator.Send(new RejectEmployeeSpecialWorkingHourCommand
+            {
+                BusinessId = businessId,
+                EmployeeId = employeeId,
+                SpecialWorkingHourId = specialWorkingHourId,
+                Reason = body?.Reason
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            return BadRequest(result);
+        }
+
         // ===== HELPER =====
+
+        /// <summary>
+        /// Çalışan yetkileri güncelleme isteği. Null alanlar mevcut değeri korur.
+        /// </summary>
+        public sealed class SetEmployeePermissionsRequest
+        {
+            public bool? CanListEmployees { get; init; }
+            public bool? CanManageOwnWorkingHours { get; init; }
+            public bool? CanManageOwnTimeOffs { get; init; }
+            public bool? CanManageOwnSpecialWorkingHours { get; init; }
+            public bool? SpecialWorkingHourApprovalRequired { get; init; }
+            public bool? CanCreateEmployee { get; init; }
+            public bool? CanCreateEmployeeAccount { get; init; }
+            public bool? CanEditAllWorkingHours { get; init; }
+            public bool? CanAddLeaveForOthers { get; init; }
+            public bool? CanEditOthersLeaves { get; init; }
+            public bool? CanEditOthersSpecialHours { get; init; }
+            public bool? CanEditOwnLeaves { get; init; }
+            public bool? RequireApprovalForOwnLeave { get; init; }
+            public string? Reason { get; init; }
+        }
+
+        /// <summary>Özel çalışma saati onay/ret isteği gövdesi.</summary>
+        public sealed class SpecialWorkingHourDecisionRequest
+        {
+            public string? Reason { get; init; }
+        }
 
         /// <summary>İzin oluşturma/güncelleme isteği gövdesi.</summary>
         public sealed class LeaveRequest

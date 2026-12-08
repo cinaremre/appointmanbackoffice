@@ -60,18 +60,29 @@ namespace Rezervise.Application.Features.Employees.Commands.UpdateTimeOff
                     return Result<Guid>.Failure(
                         Error.Forbidden("Çalışan bu işletmenin kapsamında değil."));
 
-                // Kendi izni: CanEditOwnLeaves. Başka çalışanın izni: CanEditOthersLeaves.
-                // İşletme yöneticisi her ikisinde de yetkilidir.
-                var permissionError = isSelf
-                    ? EmployeeAuthorizationHelper.EnsurePermission(
-                        employee, isManager, EnumEmployeePermission.CanEditOwnLeaves,
-                        "Kendi izinlerinizi düzenleme yetkiniz yok.")
-                    : EmployeeAuthorizationHelper.EnsurePermission(
-                        employee, isManager, EnumEmployeePermission.CanEditOthersLeaves,
-                        "Bu çalışanın izinlerini düzenleme yetkiniz yok.");
+                // Kendi izni: aktörün CanEditOwnLeaves yetkisi. Başka çalışanın
+                // izni: aktörün CanEditOthersLeaves yetkisi. İşletme yöneticisi
+                // her ikisinde de yetkilidir.
+                if (!isManager)
+                {
+                    var permissionSource = isSelf
+                        ? employee
+                        : await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                            _employeeRepository, _currentUser.UserId.Value,
+                            employee.BusinessId, cancellationToken);
 
-                if (permissionError is not null)
-                    return Result<Guid>.Failure(permissionError);
+                    var requiredPermission = isSelf
+                        ? EnumEmployeePermission.CanEditOwnLeaves
+                        : EnumEmployeePermission.CanEditOthersLeaves;
+
+                    if (permissionSource is null ||
+                        !permissionSource.HasPermission(requiredPermission))
+                    {
+                        return Result<Guid>.Failure(Error.Forbidden(isSelf
+                            ? "Kendi izinlerinizi düzenleme yetkiniz yok."
+                            : "Bu çalışanın izinlerini düzenleme yetkiniz yok."));
+                    }
+                }
 
                 var now = _dateTimeService.ToBusinessLocalTime(_dateTimeService.UtcNow);
 
