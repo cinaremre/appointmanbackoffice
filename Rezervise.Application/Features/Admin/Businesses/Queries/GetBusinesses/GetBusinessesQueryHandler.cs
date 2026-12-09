@@ -16,10 +16,14 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinesses
     public class GetBusinessesQueryHandler : IRequestHandler<GetBusinessesQuery, Result<AdminBusinessListResult>>
     {
         private readonly IRepository<Business> _businessRepository;
+        private readonly IRepository<City> _cityRepository;
 
-        public GetBusinessesQueryHandler(IRepository<Business> businessRepository)
+        public GetBusinessesQueryHandler(
+            IRepository<Business> businessRepository,
+            IRepository<City> cityRepository)
         {
             _businessRepository = businessRepository;
+            _cityRepository = cityRepository;
         }
 
         public async Task<Result<AdminBusinessListResult>> Handle(GetBusinessesQuery request, CancellationToken cancellationToken)
@@ -88,6 +92,10 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinesses
                 // 5. Bellek içi filtre + sayfalama (ilk sürüm).
                 var businesses = await _businessRepository.FindAsync(predicate, cancellationToken);
 
+                // Şehir adları tek sorguda çözülür (plaka kodu yerine ad gösterilir).
+                var cityNamesById = (await _cityRepository.FindAsync(_ => true, cancellationToken))
+                    .ToDictionary(c => c.Id, c => c.Name);
+
                 var totalCount = businesses.Count;
                 var items = businesses
                     .OrderBy(b => b.Name)
@@ -106,6 +114,10 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinesses
                                 ? b.IsClosureRequested ? "ClosureRequested" : "Active"
                                 : b.ClosedAt.HasValue ? "Closed" : "Suspended",
                         CityId = b.Address?.CityId ?? 0,
+                        CityName = b.Address is not null
+                            && cityNamesById.TryGetValue(b.Address.CityId, out var cityName)
+                                ? cityName
+                                : string.Empty,
                         OwnerId = b.OwnerId,
                         CreatedAt = b.CreatedAt,
                         Rating = b.Rating,

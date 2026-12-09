@@ -20,6 +20,8 @@ export interface OwnedBusinessListItem {
   rating: number;
   totalReviews: number;
   cityId: string;
+  /** Şehir adı (orn. "İstanbul"); yoksa boş döner. */
+  cityName?: string;
   createdAt: string;
 }
 
@@ -27,7 +29,7 @@ export interface OwnedBusinessListItem {
 export interface OwnedBusinessDetail extends OwnedBusinessListItem {
   activeServiceCount: number;
   employeeCount: number;
-  todaysAppointmentCount: number;
+  todayAppointmentCount: number;
   appointmentBufferMinutes: number;
 }
 

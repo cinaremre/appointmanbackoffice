@@ -16,6 +16,8 @@ export interface BusinessListItem {
   name: string;
   status: BusinessStatus;
   cityId: string;
+  /** Şehir adı (orn. "İstanbul"); yoksa boş döner. */
+  cityName?: string;
   ownerId: string;
   createdAt: string;
   rating: number;
@@ -35,6 +37,8 @@ export interface BusinessDetail {
   closureRequestReason?: string | null;
   closedAt?: string | null;
   cityId: string;
+  /** Şehir adı (orn. "İstanbul"); yoksa boş döner. */
+  cityName?: string;
   ownerId: string;
   employeeCount: number;
   activeServiceCount: number;

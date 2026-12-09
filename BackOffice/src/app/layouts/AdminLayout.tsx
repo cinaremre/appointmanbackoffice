@@ -25,6 +25,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../providers/AuthContext";
 import { OWNER_PERMISSIONS, PERMISSIONS } from "../../shared/constants/permissions";
 import type { OwnerPermission, Permission } from "../../shared/constants/permissions";
+import { roleLabel } from "../../shared/constants/roles";
 
 const DRAWER_WIDTH = 260;
 
@@ -174,7 +175,7 @@ export function AdminLayout() {
           </Typography>
           <AccessibilityNewIcon fontSize="small" sx={{ mr: 1, display: "none" }} />
           <Typography variant="body2" sx={{ mr: 2, display: { xs: "none", sm: "block" }, overflow: "hidden", textOverflow: "ellipsis", maxWidth: 260 }}>
-            {auth?.email} ({auth?.role})
+            {auth?.email} ({roleLabel(auth?.role)})
           </Typography>
           <IconButton color="inherit" onClick={handle_logout} aria-label="çıkış yap">
             <LogoutIcon />

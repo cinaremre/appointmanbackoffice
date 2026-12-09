@@ -19,6 +19,7 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
         private readonly IRepository<Employee> _employeeRepository;
         private readonly IRepository<Service> _serviceRepository;
         private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IRepository<City> _cityRepository;
         private readonly ICurrentUserService _currentUser;
 
         public GetMyBusinessDetailQueryHandler(
@@ -26,12 +27,14 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
             IRepository<Employee> employeeRepository,
             IRepository<Service> serviceRepository,
             IRepository<Appointment> appointmentRepository,
+            IRepository<City> cityRepository,
             ICurrentUserService currentUser)
         {
             _businessRepository = businessRepository;
             _employeeRepository = employeeRepository;
             _serviceRepository = serviceRepository;
             _appointmentRepository = appointmentRepository;
+            _cityRepository = cityRepository;
             _currentUser = currentUser;
         }
 
@@ -70,7 +73,17 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
                         && !a.IsDeleted,
                     cancellationToken);
 
-                // 3. Detay DTO'su.
+                // 3. Şehir adı: plaka kodu (CityId) yerine kullanıcıya ad gösterilir.
+                var cityId = business.Address?.CityId ?? 0;
+                var cityName = string.Empty;
+
+                if (cityId > 0)
+                {
+                    var cities = await _cityRepository.FindAsync(c => c.Id == cityId, cancellationToken);
+                    cityName = cities.FirstOrDefault()?.Name ?? string.Empty;
+                }
+
+                // 4. Detay DTO'su.
                 var dto = new OwnerBusinessDetailDto
                 {
                     Id = business.Id,
@@ -81,7 +94,8 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
                     IsVerified = business.IsVerified,
                     Rating = business.Rating,
                     TotalReviews = business.TotalReviews,
-                    CityId = business.Address?.CityId ?? 0,
+                    CityId = cityId,
+                    CityName = cityName,
                     Address = business.Address?.GetFullAddress() ?? string.Empty,
                     PhoneNumber = business.PhoneNumber?.Value ?? string.Empty,
                     Email = business.Email?.Value ?? string.Empty,

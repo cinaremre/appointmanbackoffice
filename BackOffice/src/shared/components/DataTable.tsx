@@ -103,6 +103,7 @@ export function DataTable<T extends { id: string }>({
           rowsPerPage={pageSize}
           onRowsPerPageChange={(e) => onPageSizeChange(Number(e.target.value) || 50)}
           rowsPerPageOptions={[25, 50, 100, 200]}
+          labelRowsPerPage="Sayfa başına satır"
           labelDisplayedRows={({ from, to, count }) => `${from}-${to} / ${count}`}
           // Mobilde "sayfa başına satır" etiketi ve select gizlenir; dar
           // ekranda sayfalama altligi tek satıra sigar.

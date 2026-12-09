@@ -26,6 +26,9 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
 
         public int CityId { get; init; }
 
+        /// <summary>Şehir adı (orn. "İstanbul"); şehir bulunamazsa boş.</summary>
+        public string CityName { get; init; } = string.Empty;
+
         public string Address { get; init; } = string.Empty;
 
         public string PhoneNumber { get; init; } = string.Empty;

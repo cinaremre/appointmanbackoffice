@@ -21,6 +21,7 @@ import { toQueryString } from "../../../shared/api/types";
 import { DataTable } from "../../../shared/components/DataTable";
 import type { DataTableColumn } from "../../../shared/components/DataTable";
 import { PageHeader } from "../../../shared/components/states";
+import { roleLabel } from "../../../shared/constants/roles";
 import type { AuditLog } from "../types";
 
 /**
@@ -73,7 +74,7 @@ function JsonBlock({ title, value }: { title: string; value?: string | null }) {
 const auditColumns: DataTableColumn<AuditLog>[] = [
   { key: "createdAt", header: "Tarih", render: (row) => formatDateTime(row.createdAtUtc) },
   { key: "actor", header: "Aktör", render: (row) => shortId(row.actorUserId) },
-  { key: "role", header: "Rol", render: (row) => row.actorRole },
+  { key: "role", header: "Rol", render: (row) => roleLabel(row.actorRole) },
   { key: "entity", header: "Varlık", render: (row) => row.entityType },
   { key: "action", header: "İşlem", render: (row) => row.action },
   { key: "business", header: "İşletme", render: (row) => shortId(row.businessId) },
@@ -268,7 +269,7 @@ export function AuditPage() {
                   <strong>{selectedLog.action}</strong> — {selectedLog.entityType}
                 </Typography>
                 <Typography variant="body2">
-                  Aktör: {shortId(selectedLog.actorUserId)} ({selectedLog.actorRole})
+                  Aktör: {shortId(selectedLog.actorUserId)} ({roleLabel(selectedLog.actorRole)})
                 </Typography>
                 <Typography variant="body2">
                   İşletme: {selectedLog.businessId ?? "-"}

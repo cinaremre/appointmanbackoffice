@@ -24,6 +24,7 @@ import { ReasonConfirmDialog } from "../../../shared/components/ReasonConfirmDia
 import { StatusBadge } from "../../../shared/components/StatusBadge";
 import { ErrorState, LoadingState, PageHeader } from "../../../shared/components/states";
 import { PERMISSIONS } from "../../../shared/constants/permissions";
+import { roleLabel } from "../../../shared/constants/roles";
 import type { UserDetail, UserListItem, UserManageAction } from "../types";
 
 /**
@@ -97,7 +98,7 @@ function UserDetailDialog({ userId, onClose }: { userId: string | null; onClose:
               </Typography>
               <Typography>E-posta: {detail.email}</Typography>
               <Typography>Telefon: {detail.phoneNumber ?? "-"}</Typography>
-              <Typography>Rol: {detail.role}</Typography>
+              <Typography>Rol: {roleLabel(detail.role)}</Typography>
               <Typography>
                 Durum: {detail.isLockedOut ? <StatusBadge status="Locked" /> : <StatusBadge status="Active" />}
               </Typography>
@@ -192,7 +193,7 @@ export function UserListPage() {
       render: (row) => `${row.firstName} ${row.lastName}`,
     },
     { key: "email", header: "E-posta", render: (row) => row.email },
-    { key: "role", header: "Rol", render: (row) => row.role },
+    { key: "role", header: "Rol", render: (row) => roleLabel(row.role) },
     {
       key: "status",
       header: "Durum",

@@ -50,12 +50,12 @@ export function OwnerReviewsPage() {
     { key: "comment", header: "Yorum", render: (row) => row.comment ?? "-" },
     {
       key: "visibility",
-      header: "Gorunurluk",
+      header: "Görünürlük",
       render: (row) =>
         row.isHidden ? (
           <Chip size="small" label="Gizli" variant="outlined" />
         ) : (
-          <Chip size="small" label="Yayinda" variant="outlined" color="success" />
+          <Chip size="small" label="Yayında" variant="outlined" color="success" />
         ),
     },
     { key: "createdAt", header: "Tarih", render: (row) => formatDateOnly(row.createdAt) },

@@ -451,7 +451,7 @@ public class AdminBusinessTests
     // ===== Handler fabrikalari =====
 
     private static GetBusinessesQueryHandler CreateGetBusinessesHandler(params Business[] businesses)
-        => new(new FakeRepository<Business>(businesses));
+        => new(new FakeRepository<Business>(businesses), new FakeRepository<City>());
 
     private static SuspendBusinessByAdminCommandHandler CreateSuspendHandler(
         Business business,
@@ -494,5 +494,6 @@ public class AdminBusinessTests
             new FakeRepository<Business>(new[] { business }),
             new FakeRepository<Employee>(employees),
             new FakeRepository<Service>(services),
-            new FakeRepository<Appointment>(appointments));
+            new FakeRepository<Appointment>(appointments),
+            new FakeRepository<City>());
 }

@@ -23,7 +23,7 @@ import { useAuth } from "../../../app/providers/AuthContext";
 import { OWNER_PERMISSIONS } from "../../../shared/constants/permissions";
 import { ownerGetItem, ownerPatchItem, useOwnedBusinesses } from "../api/ownerClient";
 import type { OwnedBusinessDetail } from "../types";
-import { activeText, formatDateTime } from "../types";
+import { activeText, formatDateOnly } from "../types";
 
 /**
  * Owner işletme bilgileri sayfası. Kapsam: kendi işletmesi. Kart bilgileri
@@ -117,16 +117,22 @@ export function OwnerBusinessPage() {
 
   const infoFields: Array<{ label: string; value: string }> = detail
     ? [
-        { label: "Şehir (cityId)", value: detail.cityId },
+        { label: "Şehir", value: detail.cityName || String(detail.cityId || "-") },
         {
           label: "Puan",
           value: `${detail.rating.toFixed(1)} (${detail.totalReviews} yorum)`,
         },
         { label: "Aktif Hizmet Sayısı", value: String(detail.activeServiceCount) },
         { label: "Çalışan Sayısı", value: String(detail.employeeCount) },
-        { label: "Bugünkü Randevu", value: String(detail.todaysAppointmentCount) },
+        {
+          label: "Bugünkü Randevu",
+          value:
+            detail.todayAppointmentCount > 0
+              ? String(detail.todayAppointmentCount)
+              : "Randevu Yok",
+        },
         { label: "Randevu Tamponu (dk)", value: String(detail.appointmentBufferMinutes ?? 0) },
-        { label: "Kayıt Tarihi", value: formatDateTime(detail.createdAt) },
+        { label: "Kayıt Tarihi", value: formatDateOnly(detail.createdAt) },
       ]
     : [];
 

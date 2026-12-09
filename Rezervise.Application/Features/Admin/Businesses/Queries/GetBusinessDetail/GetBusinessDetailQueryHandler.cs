@@ -16,17 +16,20 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
         private readonly IRepository<Employee> _employeeRepository;
         private readonly IRepository<Service> _serviceRepository;
         private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IRepository<City> _cityRepository;
 
         public GetBusinessDetailQueryHandler(
             IRepository<Business> businessRepository,
             IRepository<Employee> employeeRepository,
             IRepository<Service> serviceRepository,
-            IRepository<Appointment> appointmentRepository)
+            IRepository<Appointment> appointmentRepository,
+            IRepository<City> cityRepository)
         {
             _businessRepository = businessRepository;
             _employeeRepository = employeeRepository;
             _serviceRepository = serviceRepository;
             _appointmentRepository = appointmentRepository;
+            _cityRepository = cityRepository;
         }
 
         public async Task<Result<AdminBusinessDetailDto>> Handle(GetBusinessDetailQuery request, CancellationToken cancellationToken)
@@ -54,7 +57,17 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
                     a => a.BusinessId == businessId && a.AppointmentDate >= cutoff && !a.IsDeleted,
                     cancellationToken);
 
-                // 3. Detay DTO'su.
+                // 3. Şehir adı: plaka kodu (CityId) yerine kullanıcıya ad gösterilir.
+                var cityId = business.Address?.CityId ?? 0;
+                var cityName = string.Empty;
+
+                if (cityId > 0)
+                {
+                    var cities = await _cityRepository.FindAsync(c => c.Id == cityId, cancellationToken);
+                    cityName = cities.FirstOrDefault()?.Name ?? string.Empty;
+                }
+
+                // 4. Detay DTO'su.
                 var dto = new AdminBusinessDetailDto
                 {
                     Id = business.Id,
@@ -67,7 +80,8 @@ namespace Rezervise.Application.Features.Admin.Businesses.Queries.GetBusinessDet
                         : business.IsActive
                             ? business.IsClosureRequested ? "ClosureRequested" : "Active"
                             : business.ClosedAt.HasValue ? "Closed" : "Suspended",
-                    CityId = business.Address?.CityId ?? 0,
+                    CityId = cityId,
+                    CityName = cityName,
                     Address = business.Address?.GetFullAddress() ?? string.Empty,
                     PhoneNumber = business.PhoneNumber?.Value ?? string.Empty,
                     Email = business.Email?.Value ?? string.Empty,

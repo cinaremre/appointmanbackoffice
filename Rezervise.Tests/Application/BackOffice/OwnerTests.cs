@@ -280,6 +280,7 @@ public class OwnerTests
             new FakeRepository<Employee>(),
             new FakeRepository<Service>(),
             new FakeRepository<Appointment>(),
+            new FakeRepository<City>(),
             OwnerUser());
 
         var result = await sut.Handle(
@@ -299,6 +300,7 @@ public class OwnerTests
             new FakeRepository<Employee>(),
             new FakeRepository<Service>(),
             new FakeRepository<Appointment>(),
+            new FakeRepository<City>(),
             AnonymousUser());
 
         var result = await sut.Handle(

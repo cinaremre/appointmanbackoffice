@@ -30,6 +30,7 @@ import { ReasonConfirmDialog } from "../../../shared/components/ReasonConfirmDia
 import { StatusBadge } from "../../../shared/components/StatusBadge";
 import { PERMISSIONS } from "../../../shared/constants/permissions";
 import { useAuth } from "../../../app/providers/AuthContext";
+import { roleLabel } from "../../../shared/constants/roles";
 import type { AuditEntry, BusinessDetail } from "../types";
 
 /**
@@ -61,6 +62,11 @@ type Feedback = { severity: "success" | "error"; message: string } | null;
 function formatDateTime(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : format(date, "dd.MM.yyyy HH:mm");
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : format(date, "dd.MM.yyyy");
 }
 
 function toErrorMessage(error: unknown, fallback: string): string {
@@ -239,12 +245,12 @@ export function BusinessDetailPage() {
   const detail = detailQuery.data!;
 
   const infoFields: Array<{ label: string; value: string }> = [
-    { label: "Şehir (cityId)", value: detail.cityId },
+    { label: "Şehir", value: detail.cityName || String(detail.cityId || "-") },
     { label: "Sahip (ownerId)", value: detail.ownerId },
     { label: "Çalışan Sayısı", value: String(detail.employeeCount) },
     { label: "Aktif Hizmet Sayısı", value: String(detail.activeServiceCount) },
     { label: "Son Randevu Sayısı", value: String(detail.recentAppointmentCount) },
-    { label: "Kayıt Tarihi", value: formatDateTime(detail.createdAt) },
+    { label: "Kayıt Tarihi", value: formatDate(detail.createdAt) },
   ];
 
   if (detail.isClosureRequested && detail.closureRequestedAt) {
@@ -327,7 +333,7 @@ export function BusinessDetailPage() {
                         {entry.actorUserId}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                        {entry.actorRole}
+                        {roleLabel(entry.actorRole)}
                       </Typography>
                     </TableCell>
                     <TableCell>{entry.action}</TableCell>

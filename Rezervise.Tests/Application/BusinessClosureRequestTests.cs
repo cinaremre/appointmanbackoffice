@@ -201,7 +201,7 @@ public class BusinessClosureRequestTests
         var business = TestData.NewBusiness(OwnerId);
         business.RequestClosure(OwnerId.ToString(), "Taşınma");
 
-        var handler = new GetBusinessesQueryHandler(new FakeRepository<Business>(new[] { business }));
+        var handler = new GetBusinessesQueryHandler(new FakeRepository<Business>(new[] { business }), new FakeRepository<City>());
 
         var result = await handler.Handle(new GetBusinessesQuery(), CancellationToken.None);
 
@@ -216,7 +216,7 @@ public class BusinessClosureRequestTests
         business.RequestClosure(OwnerId.ToString(), "Taşınma");
         business.ApproveClosure(AdminId.ToString(), "Talep uygun");
 
-        var handler = new GetBusinessesQueryHandler(new FakeRepository<Business>(new[] { business }));
+        var handler = new GetBusinessesQueryHandler(new FakeRepository<Business>(new[] { business }), new FakeRepository<City>());
 
         var result = await handler.Handle(new GetBusinessesQuery(), CancellationToken.None);
 

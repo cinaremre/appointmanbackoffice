@@ -62,7 +62,7 @@ const COLUMNS: Array<DataTableColumn<BusinessListItem>> = [
     ),
   },
   { key: "status", header: "Durum", render: (row) => <StatusBadge status={row.status} /> },
-  { key: "cityId", header: "Şehir", render: (row) => row.cityId },
+  { key: "cityId", header: "Şehir", render: (row) => row.cityName || String(row.cityId) },
   {
     key: "rating",
     header: "Puan",
