@@ -52,7 +52,7 @@ için doğrulamayı atlar; üretim akışında kullanılmaz.
 ## İzin onayı
 
 `EmployeeTimeOff` için `ApproveTimeOff` / `RejectTimeOff` komutları ve
-`POST api/Employee/{timeOffId}/approve` / `.../reject` uçları vardır.
+`POST /api/employees/{employeeId}/leaves/{leaveId}/approve` / `.../reject` uçları vardır.
 Onay yalnızca işletme sahibi veya yönetici tarafından yapılabilir. Onay öncesinde
 çalışanın aktif randevularıyla izin aralığı çakışıyorsa işlem `409 Conflict` ile reddedilir.
 

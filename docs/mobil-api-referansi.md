@@ -132,42 +132,36 @@ Yollar host köküne göredir. Süslü parantez içindeki değeri ilgili kimlikl
 | `POST /api/Consent/set` | JWT | — | `SetCommunicationConsentCommand` | `Guid` | 200, 400 | — |
 | `GET /api/Consent/can-contact` | JWT | `businessId Guid`, `customerId Guid`, `channel EnumConsentChannel`, `purpose EnumConsentPurpose` | — | `bool` | 200, 400 | — |
 
-## Employee
+## Employees
 
 | İstek | Erişim | Sorgu / başlık | JSON gövdesi | Başarı değeri | Bildirilen HTTP kodları | Sunucunun atadığı gövde alanları |
 |---|---|---|---|---|---|---|
-| `POST /api/Employee` | JWT | — | `CreateEmployeeCommand` | `Guid` | 200, 400 | ownerId |
-| `PUT /api/Employee` | JWT | — | `UpdateEmployeeCommand` | `Guid` | 200, 400 | ownerId |
-| `POST /api/Employee/{id}/activate` | JWT | — | `ActivateEmployeeCommand` | `Guid` | 200, 400 | employeeId, ownerId |
-| `POST /api/Employee/{id}/deactivate` | JWT | — | `DeactivateEmployeeCommand` | `Guid` | 200, 400 | employeeId, ownerId |
-| `POST /api/Employee/{timeOffId}/approve` | JWT | — | `ApproveTimeOffCommand` | `Guid` | 200, 400, 401 | requesterId, timeOffId |
-| `POST /api/Employee/{timeOffId}/reject` | JWT | — | `RejectTimeOffCommand` | `Guid` | 200, 400, 401 | requesterId, timeOffId |
-| `GET /api/Employee/{id}` | JWT | — | — | `EmployeeDto` | 200, 404 | — |
-| `GET /api/Employee/{id}/permissions` | JWT | — | — | `EmployeePermissionsDto` | 200, 403, 404 | — |
-| `PUT /api/businesses/{businessId}/employees/{employeeId}/permissions` | JWT | — | `SetEmployeePermissionsRequest` | `Guid` | 200, 400, 403 | — |
-| `GET /api/Employee/business/{businessId}` | JWT | `isActive bool? = null`, `pageNumber int = 1`, `pageSize int = 10` | — | `List<EmployeeDto>` | 200, 404 | — |
-| `GET /api/Employee/business/{businessId}/available` | JWT | `serviceId Guid? = null`, `appointmentDate DateTime? = null` | — | `List<EmployeeDto>` | 200, 404 | — |
-| `GET /api/Employee/{id}/working-hours` | JWT | — | — | `List<EmployeeWorkingHourDto>` | 200, 404 | — |
-| `PUT /api/Employee/{id}/working-hours` | JWT | — | `List<EmployeeWorkingHourInput>` | `Guid` | 200, 400 | — |
-| `POST /api/Employee/{id}/account` | JWT | — | `LinkEmployeeAccountRequest` | `Guid` | 200, 400 | — |
-| `GET /api/Employee/{id}/account` | JWT | — | — | `EmployeeAccountDto` | 200, 404 | — |
-| `PUT /api/Employee/{id}/account` | JWT | — | `UpdateEmployeeAccountRequest?` | `Guid` | 200, 400 | — |
-| `DELETE /api/Employee/{id}/account` | JWT | — | — | `Guid` | 200, 400 | — |
-| `POST /api/employees/{employeeId}/leaves` | JWT | — | `LeaveRequest` | `Guid` | 200, 400 | — |
-| `GET /api/employees/{employeeId}/leaves` | JWT | `startDate DateTime? = null`, `endDate DateTime? = null`, `status EnumTimeOffStatus? = null` | — | `List<EmployeeTimeOffDto>` | 200, 404 | — |
+| `POST /api/businesses/{businessId}/employees` | JWT | — | `CreateEmployeeCommand` | `Guid` | 200, 400 | businessId, ownerId |
+| `PUT /api/businesses/{businessId}/employees/{employeeId}` | JWT | — | `UpdateEmployeeCommand` | `Guid` | 200, 400 | businessId, employeeId, ownerId |
+| `GET /api/businesses/{businessId}/employees` | JWT | `isActive bool? = null`, `pageNumber int = 1`, `pageSize int = 10` | — | `List<EmployeeDto>` | 200, 404 | — |
+| `GET /api/businesses/{businessId}/employees/available` | JWT | `serviceId Guid? = null`, `appointmentDate DateTime? = null` | — | `List<EmployeeDto>` | 200, 404 | — |
+| `PUT /api/businesses/{businessId}/employees/{employeeId}/permissions` | JWT | — | `EmployeePermissionsRequest` | `Guid` | 200, 400, 403 | — |
+| `GET /api/employees/{id}` | JWT | — | — | `EmployeeDto` | 200, 404 | — |
+| `POST /api/employees/{id}/activate` | JWT | — | `ActivateEmployeeCommand` | `Guid` | 200, 400 | employeeId, ownerId |
+| `POST /api/employees/{id}/deactivate` | JWT | — | `DeactivateEmployeeCommand` | `Guid` | 200, 400 | employeeId, ownerId |
+| `GET /api/employees/{id}/permissions` | JWT | — | — | `EmployeePermissionsDto` | 200, 403, 404 | — |
+| `GET /api/employees/{id}/working-hours` | JWT | — | — | `List<EmployeeWorkingHourDto>` | 200, 404 | — |
+| `PUT /api/employees/{id}/working-hours` | JWT | — | `List<EmployeeWorkingHourInput>` | `Guid` | 200, 400 | — |
+| `POST /api/employees/{id}/account` | JWT | — | `LinkEmployeeAccountRequest` | `Guid` | 200, 400 | — |
+| `GET /api/employees/{id}/account` | JWT | — | — | `EmployeeAccountDto` | 200, 404 | — |
+| `PUT /api/employees/{id}/account` | JWT | — | `UpdateEmployeeAccountRequest?` | `Guid` | 200, 400 | — |
+| `DELETE /api/employees/{id}/account` | JWT | — | — | `Guid` | 200, 400 | — |
+| `POST /api/employees/{employeeId}/leaves` | JWT | — | `EmployeeLeaveRequest` | `Guid` | 200, 400 | — |
+| `GET /api/employees/{employeeId}/leaves` | JWT | `startDate DateTime? = null`, `endDate DateTime? = null`, `status EnumTimeOffStatus? = null` | — | `List<EmployeeTimeOffDto>` | 200, 400 | — |
 | `GET /api/employees/{employeeId}/leaves/{leaveId}` | JWT | — | — | `EmployeeTimeOffDto` | 200, 404 | — |
-| `PUT /api/employees/{employeeId}/leaves/{leaveId}` | JWT | — | `LeaveRequest` | `Guid` | 200, 400 | — |
+| `PUT /api/employees/{employeeId}/leaves/{leaveId}` | JWT | — | `EmployeeLeaveRequest` | `Guid` | 200, 400 | — |
 | `DELETE /api/employees/{employeeId}/leaves/{leaveId}` | JWT | — | — | `Guid` | 200, 400 | — |
-| `POST /api/employees/{employeeId}/leaves/{leaveId}/approve` | JWT | — | — | `Guid` | 200, 400 | — |
-| `POST /api/employees/{employeeId}/leaves/{leaveId}/reject` | JWT | — | — | `Guid` | 200, 400 | — |
+| `POST /api/employees/{employeeId}/leaves/{leaveId}/approve` | JWT | — | — | `Guid` | 200, 400, 403 | — |
+| `POST /api/employees/{employeeId}/leaves/{leaveId}/reject` | JWT | — | — | `Guid` | 200, 400, 403 | — |
 | `POST /api/employees/{employeeId}/leaves/{leaveId}/cancel` | JWT | — | — | `Guid` | 200, 400 | — |
-| `GET /api/employees/{employeeId}/schedule-overrides` | JWT | `startDate DateTime? = null`, `endDate DateTime? = null` | — | `List<EmployeeSpecialWorkingHourDto>` | 200, 404 | — |
-| `GET /api/employees/{employeeId}/special-working-hours` | JWT | `startDate DateTime? = null`, `endDate DateTime? = null` | — | `List<EmployeeSpecialWorkingHourDto>` | 200, 404 | — |
-| `POST /api/employees/{employeeId}/schedule-overrides` | JWT | — | `EmployeeSpecialWorkingHourInput` | `Guid` | 200, 400 | — |
+| `GET /api/employees/{employeeId}/special-working-hours` | JWT | `startDate DateTime? = null`, `endDate DateTime? = null` | — | `List<EmployeeSpecialWorkingHourDto>` | 200, 400 | — |
 | `POST /api/employees/{employeeId}/special-working-hours` | JWT | — | `EmployeeSpecialWorkingHourInput` | `Guid` | 200, 400 | — |
-| `PUT /api/employees/{employeeId}/schedule-overrides/{specialWorkingHourId}` | JWT | — | `EmployeeSpecialWorkingHourInput` | `Guid` | 200, 400 | — |
 | `PUT /api/employees/{employeeId}/special-working-hours/{specialWorkingHourId}` | JWT | — | `EmployeeSpecialWorkingHourInput` | `Guid` | 200, 400 | — |
-| `DELETE /api/employees/{employeeId}/schedule-overrides/{specialWorkingHourId}` | JWT | — | — | `Guid` | 200, 400 | — |
 | `DELETE /api/employees/{employeeId}/special-working-hours/{specialWorkingHourId}` | JWT | — | — | `Guid` | 200, 400 | — |
 | `GET /api/businesses/{businessId}/special-working-hours` | JWT | `startDate DateTime? = null`, `endDate DateTime? = null` | — | `List<BusinessSpecialWorkingHourDto>` | 200, 403 | — |
 | `POST /api/businesses/{businessId}/employees/{employeeId}/special-working-hours/{specialWorkingHourId}/approve` | JWT | — | — | `Guid` | 200, 400, 403 | — |
@@ -409,7 +403,9 @@ Alan adları JSON yazımıyla verilmiştir. `?` null kabul eden C# tipini, `List
 | [Email](../Rezervise.Domain/ValueObjects/Email.cs) | `value string` |
 | [EmployeeAccountDto](../Rezervise.Application/Common/DTOs/EmployeeAccountDto.cs) | `employeeId Guid`, `isLinked bool`, `userId Guid?`, `email string?`, `phoneNumber string?`, `role EnumUserRole?`, `accountStatus EnumAccountStatus?`, `createdAt DateTime?` |
 | [EmployeeDto](../Rezervise.Application/Common/DTOs/EmployeeDto.cs) | `id Guid`, `firstName string`, `lastName string`, `title string?`, `bio string?`, `profilePictureUrl string?`, `phoneNumber string`, `email string?`, `businessId Guid`, `businessName string?`, `isActive bool`, `isAvailableForBooking bool`, `displayOrder int`, `canListEmployees bool`, `canManageOwnWorkingHours bool`, `canManageOwnTimeOffs bool`, `canManageOwnSpecialWorkingHours bool`, `specialWorkingHourApprovalRequired bool`, `createdAt DateTime`, `fullName string`, `displayName string` |
+| [EmployeeLeaveRequest](../Rezervise.Api.Mobil/Controllers/EmployeeLeavesController.cs) | `startDate DateTime`, `endDate DateTime`, `isFullDay bool`, `type EnumTimeOffType`, `reason string?` |
 | [EmployeePermissionsDto](../Rezervise.Application/Features/Employees/Queries/GetEmployeePermissions/GetEmployeePermissionsQuery.cs) | `employeeId Guid`, `isManager bool`, `canListEmployees bool`, `canCreateEmployee bool`, `canCreateEmployeeAccount bool`, `canEditAllWorkingHours bool`, `canEditOwnWorkingHours bool`, `canAddLeaveForOthers bool`, `canRequestOwnLeave bool`, `canEditOthersLeaves bool`, `canEditOwnLeaves bool`, `canEditOthersSpecialHours bool`, `canEditOwnSpecialHours bool`, `requireApprovalForOwnLeave bool`, `requireApprovalForOwnSpecialHours bool` |
+| [EmployeePermissionsRequest](../Rezervise.Api.Mobil/Controllers/BusinessEmployeesController.cs) | `canListEmployees bool?`, `canManageOwnWorkingHours bool?`, `canManageOwnTimeOffs bool?`, `canManageOwnSpecialWorkingHours bool?`, `specialWorkingHourApprovalRequired bool?`, `canCreateEmployee bool?`, `canCreateEmployeeAccount bool?`, `canEditAllWorkingHours bool?`, `canAddLeaveForOthers bool?`, `canEditOthersLeaves bool?`, `canEditOthersSpecialHours bool?`, `canEditOwnLeaves bool?`, `requireApprovalForOwnLeave bool?`, `reason string?` |
 | [EmployeeSpecialWorkingHourDto](../Rezervise.Application/Common/DTOs/EmployeeSpecialWorkingHourDto.cs) | `id Guid`, `employeeId Guid`, `date DateTime`, `startTime TimeSpan`, `endTime TimeSpan`, `breakStartTime TimeSpan?`, `breakEndTime TimeSpan?`, `isClosed bool`, `status EnumApprovalStatus`, `approvedBy string?` |
 | [EmployeeSpecialWorkingHourInput](../Rezervise.Application/Common/DTOs/EmployeeSpecialWorkingHourDto.cs) | `date DateTime`, `startTime TimeSpan`, `endTime TimeSpan`, `breakStartTime TimeSpan?`, `breakEndTime TimeSpan?`, `isClosed bool` |
 | [EmployeeTimeOffDto](../Rezervise.Application/Common/DTOs/EmployeeTimeOffDto.cs) | `id Guid`, `employeeId Guid`, `businessId Guid`, `startDate DateTime`, `endDate DateTime`, `isFullDay bool`, `type EnumTimeOffType`, `reason string?`, `status EnumTimeOffStatus`, `createdByUserId Guid`, `approvedBy string?`, `createdAt DateTime`, `updatedAt DateTime?` |
@@ -445,8 +441,7 @@ Alan adları JSON yazımıyla verilmiştir. `?` null kabul eden C# tipini, `List
 | [ImportJobResultDto](../Rezervise.Application/Common/DTOs/ImportJobResultDto.cs) | `importJobId Guid`, `businessId Guid`, `sourceSystem string`, `fileName string`, `status EnumImportStatus`, `totalRows int`, `importedRows int`, `failedRows int`, `skippedRows int`, `startedAt DateTime?`, `completedAt DateTime?`, `rows List<ImportRowResultDto>` |
 | [ImportRowResultDto](../Rezervise.Application/Common/DTOs/ImportJobResultDto.cs) | `rowNumber int`, `sourceRecordKey string?`, `status EnumImportRowStatus`, `errorDetails string?` |
 | [JoinWaitlistCommand](../Rezervise.Application/Features/Waitlist/Commands/JoinWaitlist/JoinWaitlistCommand.cs) | `businessId Guid`, `customerId Guid`, `serviceId Guid`, `preferredEmployeeId Guid?`, `earliestDate DateTime`, `latestDate DateTime?`, `preferredTimeRange string?` |
-| [LeaveRequest](../Rezervise.Api.Mobil/Controllers/EmployeeController.cs) | `startDate DateTime`, `endDate DateTime`, `isFullDay bool`, `type EnumTimeOffType`, `reason string?` |
-| [LinkEmployeeAccountRequest](../Rezervise.Api.Mobil/Controllers/EmployeeController.cs) | `email string?`, `password string?` |
+| [LinkEmployeeAccountRequest](../Rezervise.Api.Mobil/Controllers/EmployeesController.cs) | `email string?`, `password string?` |
 | [LocalityDto](../Rezervise.Application/Common/DTOs/LocalityDto.cs) | `id int`, `name string`, `districtId int`, `isActive bool` |
 | [LoginCommand](../Rezervise.Application/Features/Users/Commands/Login/LoginCommand.cs) | `email string`, `password string` |
 | [LoginResponse](../Rezervise.Application/Features/Users/Commands/Login/LoginCommand.cs) | `accessToken string`, `refreshToken string`, `expiration DateTime`, `userId Guid`, `email string`, `firstName string`, `lastName string`, `role string`, `languageCode string`, `pendingBusinessApproval bool` |
@@ -490,17 +485,16 @@ Alan adları JSON yazımıyla verilmiştir. `?` null kabul eden C# tipini, `List
 | [ServicePackageItemInput](../Rezervise.Application/Features/Packages/Commands/CreateServicePackage/CreateServicePackageCommand.cs) | `serviceId Guid`, `includedSessions int` |
 | [SetClosedCommand](../Rezervise.Application/Features/WorkingHours/Commands/SetClosed/SetClosedCommand.cs) | `workingHourId Guid`, `businessId Guid`, `ownerId Guid` |
 | [SetCommunicationConsentCommand](../Rezervise.Application/Features/Consents/Commands/SetCommunicationConsent/SetCommunicationConsentCommand.cs) | `businessId Guid`, `customerId Guid`, `channel EnumConsentChannel`, `purpose EnumConsentPurpose`, `isAllowed bool`, `source string`, `evidenceReference string?` |
-| [SetEmployeePermissionsRequest](../Rezervise.Api.Mobil/Controllers/EmployeeController.cs) | `canListEmployees bool?`, `canManageOwnWorkingHours bool?`, `canManageOwnTimeOffs bool?`, `canManageOwnSpecialWorkingHours bool?`, `specialWorkingHourApprovalRequired bool?`, `canCreateEmployee bool?`, `canCreateEmployeeAccount bool?`, `canEditAllWorkingHours bool?`, `canAddLeaveForOthers bool?`, `canEditOthersLeaves bool?`, `canEditOthersSpecialHours bool?`, `canEditOwnLeaves bool?`, `requireApprovalForOwnLeave bool?`, `reason string?` |
 | [SetOpenCommand](../Rezervise.Application/Features/WorkingHours/Commands/SetOpen/SetOpenCommand.cs) | `workingHourId Guid`, `businessId Guid`, `ownerId Guid` |
 | [ShowReviewCommand](../Rezervise.Application/Features/Reviews/Commands/ShowReview/ShowReviewCommand.cs) | `reviewId Guid` |
-| [SpecialWorkingHourDecisionRequest](../Rezervise.Api.Mobil/Controllers/EmployeeController.cs) | `reason string?` |
+| [SpecialWorkingHourDecisionRequest](../Rezervise.Api.Mobil/Controllers/BusinessSpecialWorkingHoursController.cs) | `reason string?` |
 | [TrackingEventCountDto](../Rezervise.Application/Common/DTOs/TrackingLinkStatsDto.cs) | `eventType EnumTrackingEventType`, `count int` |
 | [TrackingLinkStatsDto](../Rezervise.Application/Common/DTOs/TrackingLinkStatsDto.cs) | `linkId Guid`, `trackingCode string`, `source string`, `destinationPath string`, `totalOpens int`, `uniqueSessions int`, `eventCounts List<TrackingEventCountDto>` |
 | [UnregisterDeviceTokenCommand](../Rezervise.Application/Features/DeviceTokens/Commands/UnregisterDeviceToken/UnregisterDeviceTokenCommandHandler.cs) | `token string`, `userId Guid` |
 | [UpdateBusinessCommand](../Rezervise.Application/Features/Businesses/Commands/UpdateBusiness/UpdateBusinessCommand.cs) | `businessId Guid`, `ownerId Guid`, `name string`, `description string?`, `businessType EnumBusinessType`, `address Address`, `phoneNumber PhoneNumber`, `email Email`, `websiteUrl string?`, `logoUrl string?`, `categoryId Guid?` |
 | [UpdateBusinessSpecialClosureCommand](../Rezervise.Application/Features/BusinessSpecialClosures/Commands/UpdateBusinessSpecialClosure/UpdateBusinessSpecialClosureCommand.cs) | `id Guid`, `startDate DateTime`, `endDate DateTime`, `isFullDay bool`, `startTime TimeSpan?`, `endTime TimeSpan?`, `reason string?` |
 | [UpdateCategoryCommand](../Rezervise.Application/Features/BusinessCategories/Commands/UpdateCategory/UpdateCategoryCommand.cs) | `categoryId Guid`, `name string`, `description string?`, `iconUrl string?`, `imageUrl string?`, `displayOrder int`, `isActive bool`, `correspondingBusinessType EnumBusinessType?`, `parentCategoryId Guid?` |
-| [UpdateEmployeeAccountRequest](../Rezervise.Api.Mobil/Controllers/EmployeeController.cs) | `email string?`, `password string?` |
+| [UpdateEmployeeAccountRequest](../Rezervise.Api.Mobil/Controllers/EmployeesController.cs) | `email string?`, `password string?` |
 | [UpdateEmployeeCommand](../Rezervise.Application/Features/Employees/Commands/UpdateEmployee/UpdateEmployeeCommand.cs) | `employeeId Guid`, `businessId Guid`, `ownerId Guid`, `firstName string`, `lastName string`, `title string?`, `bio string?`, `profilePictureUrl string?`, `phoneNumber string`, `email string?`, `displayOrder int` |
 | [UpdateReviewCommand](../Rezervise.Application/Features/Reviews/Commands/UpdateReview/UpdateReviewCommand.cs) | `reviewId Guid`, `userId Guid`, `rating int`, `comment string` |
 | [UpdateServiceCommand](../Rezervise.Application/Features/Services/Commands/UpdateService/UpdateServiceCommand.cs) | `serviceId Guid`, `businessId Guid`, `ownerId Guid`, `name string`, `description string?`, `price decimal?`, `currency string`, `durationInMinutes int`, `serviceCategoryId Guid` |
