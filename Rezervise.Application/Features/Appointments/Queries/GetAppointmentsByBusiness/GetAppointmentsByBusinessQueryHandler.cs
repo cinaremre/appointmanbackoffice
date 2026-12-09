@@ -45,6 +45,9 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
                 // 1. Filtreleme
                 Expression<Func<Appointment, bool>> predicate = a => a.BusinessId == request.BusinessId && !a.IsDeleted;
 
+                if (request.EmployeeId is Guid employeeId && employeeId != Guid.Empty)
+                    predicate = predicate.AndAlso(a => a.EmployeeId == employeeId);
+
                 if (request.StartDate.HasValue)
                 {
                     var start = request.StartDate.Value.Date;
@@ -90,6 +93,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
                     UserId = a.UserId,
                     BusinessId = a.BusinessId,
                     ServiceId = a.ServiceId,
+                    EmployeeId = a.EmployeeId,
                     AppointmentDate = a.AppointmentDate,
                     EndTime = a.EndTime,
                     Status = a.Status.ToString(),

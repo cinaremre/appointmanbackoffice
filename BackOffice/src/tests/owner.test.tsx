@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { AuthProvider } from "../app/providers/AuthContext";
 import { OwnerAppointmentsPage } from "../features/owner/pages/OwnerAppointmentsPage";
 import { OwnerDashboardPage } from "../features/owner/pages/OwnerDashboardPage";
+import { OwnerFinancePage } from "../features/owner/pages/OwnerFinancePage";
 
 /**
  * Owner portal sayfa testleri. fetch mock URL farkındır: işletme listesi
@@ -132,5 +133,31 @@ describe("OwnerAppointmentsPage", () => {
     renderPage(<OwnerAppointmentsPage />);
 
     expect(await screen.findByText("Randevu bulunamadı.")).toBeInTheDocument();
+  });
+});
+
+describe("OwnerFinancePage", () => {
+  it.each([true, false])("finans sekmelerini API yanıtlarıyla gösterir (kayıt var: %s)", async (hasRows) => {
+    const date = "2026-12-08T12:00:00Z";
+    routeMock((url) => {
+      if (url.includes("/finance/sales")) return {
+        items: hasRows ? [{ id: "s1", soldAt: date, grandTotal: 120, currency: "TRY", status: 1 }] : [],
+        page: 1, pageSize: 50, totalCount: hasRows ? 63 : 0, totalGrandTotal: hasRows ? 7560 : 0,
+      };
+      if (url.includes("/finance/payments")) return hasRows
+        ? [{ id: "p1", saleId: "s1", amount: 40, currency: "TRY", paidAt: date, paymentMethod: 0, isRefund: false }]
+        : [];
+      if (url.includes("/finance/cash-sessions")) return hasRows
+        ? [{ id: "c1", openedAt: date, openingCash: 80, status: 0 }]
+        : [];
+      return BUSINESSES;
+    });
+    renderPage(<OwnerFinancePage />);
+    expect(await screen.findByText(hasRows ? "120 TL" : "Bu filtrelerle satış kaydı bulunamadı.")).toBeInTheDocument();
+    expect(screen.getByText(hasRows ? "1-50 / 63" : "0-0 / 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Tahsilatlar" }));
+    expect(await screen.findByText(hasRows ? "40 TL" : "Bu filtrelerle tahsilat kaydı bulunamadı.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Kasa" }));
+    expect(await screen.findByText(hasRows ? "80 TL" : "Bu filtrelerle kasa oturumu bulunamadı.")).toBeInTheDocument();
   });
 });

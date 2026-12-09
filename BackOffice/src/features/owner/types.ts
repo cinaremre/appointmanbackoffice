@@ -224,10 +224,14 @@ export interface OwnerBusinessSpecialWorkingHourListItem {
 }
 
 // === Finans ===
-/**
- * GET /owner/businesses/{id}/finance/sales öğesi. Owner satış ucu liste-only
- * sade DTO döndürür; toplam kolonu gerekiyorsa sonradan eklenir.
- */
+export interface OwnerSalesListDto {
+  items: OwnerSaleListItem[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalGrandTotal: number;
+}
+
 export interface OwnerSaleListItem {
   id: string;
   soldAt: string;

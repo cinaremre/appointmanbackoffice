@@ -1,3 +1,4 @@
+using Rezervise.Application.Features.Appointments.Queries.GetAppointmentById;
 using Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByBusiness;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Enums;
@@ -25,6 +26,7 @@ public class GetAppointmentsByBusinessQueryHandlerTests
         var service = TestData.NewService(BusinessId, ServiceId, 30);
         service.SetName("Saç Kesimi");
         var employee = TestData.NewEmployee(BusinessId, EmployeeId);
+        employee.SetTitle("Usta Berber");
 
         var appointment = TestData.NewAppointment(
             Guid.NewGuid(), CustomerId, BusinessId, ServiceId, EmployeeId,
@@ -41,7 +43,46 @@ public class GetAppointmentsByBusinessQueryHandlerTests
         var dto = Assert.Single(result.Value);
         Assert.Equal("Ahmet Çelik", dto.UserFullName);
         Assert.Equal("Saç Kesimi", dto.ServiceName);
-        Assert.NotNull(dto.EmployeeFullName);
+        Assert.Equal(employee.GetFullName(), dto.EmployeeFullName);
+        Assert.Equal("Usta Berber", dto.EmployeeTitle);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldFilterBeforePaging_AndMatchDetailEmployeeId()
+    {
+        var start = DateTime.UtcNow.Date.AddDays(1);
+        var other = TestData.NewAppointment(Guid.NewGuid(), CustomerId, BusinessId, ServiceId, Guid.NewGuid(), start);
+        var selected = TestData.NewAppointment(Guid.NewGuid(), CustomerId, BusinessId, ServiceId, EmployeeId, start.AddHours(1));
+        var appointments = new[] { other, selected };
+        var list = CreateSut(appointments);
+        var query = NewQuery();
+
+        foreach (var emptyFilter in new Guid?[] { null, Guid.Empty })
+        {
+            query.EmployeeId = emptyFilter;
+            var all = await list.Handle(query, CancellationToken.None);
+            Assert.True(all.IsSuccess);
+            Assert.Equal(new[] { other.EmployeeId, selected.EmployeeId }, all.Value!.Select(row => row.EmployeeId));
+        }
+
+        query.EmployeeId = EmployeeId;
+        query.PageSize = 1;
+        var filtered = await list.Handle(query, CancellationToken.None);
+        Assert.True(filtered.IsSuccess);
+        var row = Assert.Single(filtered.Value!);
+        Assert.Equal(selected.Id, row.Id);
+
+        var details = new GetAppointmentByIdQueryHandler(
+            new FakeRepository<Appointment>(appointments), TestCurrentUserService.For(CustomerId));
+        var detail = await details.Handle(new GetAppointmentByIdQuery { AppointmentId = row.Id }, CancellationToken.None);
+        Assert.True(detail.IsSuccess);
+        Assert.Equal(selected.EmployeeId, row.EmployeeId);
+        Assert.Equal(detail.Value!.EmployeeId, row.EmployeeId);
+
+        query.PageNumber = 2;
+        var nextPage = await list.Handle(query, CancellationToken.None);
+        Assert.True(nextPage.IsSuccess);
+        Assert.Empty(nextPage.Value!);
     }
 
     [Fact]

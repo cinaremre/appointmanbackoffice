@@ -8,8 +8,8 @@ import { DataTable } from "../../../shared/components/DataTable";
 import type { DataTableColumn } from "../../../shared/components/DataTable";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../../shared/components/states";
 import { StatusBadge } from "../../../shared/components/StatusBadge";
-import { ownerGetList, useOwnedBusinesses } from "../api/ownerClient";
-import type { OwnerCashSessionListItem, OwnerPaymentListItem, OwnerSaleListItem } from "../types";
+import { ownerGetItem, ownerGetList, useOwnedBusinesses } from "../api/ownerClient";
+import type { OwnerCashSessionListItem, OwnerPaymentListItem, OwnerSaleListItem, OwnerSalesListDto } from "../types";
 import {
   CASH_SESSION_STATUS_OPTIONS,
   cashSessionStatusLabel,
@@ -90,7 +90,7 @@ export function OwnerFinancePage() {
   const salesQuery = useQuery({
     queryKey: ["owner", "finance", "sales", businessId, { fromDate, toDate, page, pageSize }],
     queryFn: ({ signal }) =>
-      ownerGetList<OwnerSaleListItem>(
+      ownerGetItem<OwnerSalesListDto>(
         `/businesses/${businessId}/finance/sales${toQueryString({
           fromDate: fromDate || undefined,
           toDate: toDate || undefined,
@@ -225,7 +225,7 @@ export function OwnerFinancePage() {
         error={salesQuery.error}
         page={page}
         pageSize={pageSize}
-        totalCount={sales?.pagination.totalCount ?? 0}
+        totalCount={sales?.totalCount ?? 0}
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
         emptyLabel="Bu filtrelerle satış kaydı bulunamadı."
