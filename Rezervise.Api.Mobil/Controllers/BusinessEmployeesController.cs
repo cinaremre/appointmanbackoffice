@@ -76,6 +76,7 @@ namespace Rezervise.Api.Controllers
         /// Müsait çalışanları getirir (hizmet ve tarih filtreli).
         /// </summary>
         [HttpGet("available")]
+        [HttpGet("/api/Employee/business/{businessId:guid}/available")]
         [ProducesResponseType(typeof(Result<List<EmployeeDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<List<EmployeeDto>>), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAvailableEmployees(

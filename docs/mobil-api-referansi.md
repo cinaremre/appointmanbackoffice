@@ -147,6 +147,8 @@ Yollar host köküne göredir. Süslü parantez içindeki değeri ilgili kimlikl
 | `GET /api/employees/{id}/permissions` | JWT | — | — | `EmployeePermissionsDto` | 200, 403, 404 | — |
 | `GET /api/employees/{id}/working-hours` | JWT | — | — | `List<EmployeeWorkingHourDto>` | 200, 404 | — |
 | `PUT /api/employees/{id}/working-hours` | JWT | — | `List<EmployeeWorkingHourInput>` | `Guid` | 200, 400 | — |
+| `GET /api/employees/{employeeId}/services` | JWT | — | — | `List<ServiceDto>` | 200, 403, 404 | — |
+| `PUT /api/employees/{employeeId}/services` | JWT | — | `UpdateEmployeeServicesRequest` | `List<Guid>` | 200, 400, 403, 404 | — |
 | `POST /api/employees/{id}/account` | JWT | — | `LinkEmployeeAccountRequest` | `Guid` | 200, 400 | — |
 | `GET /api/employees/{id}/account` | JWT | — | — | `EmployeeAccountDto` | 200, 404 | — |
 | `PUT /api/employees/{id}/account` | JWT | — | `UpdateEmployeeAccountRequest?` | `Guid` | 200, 400 | — |
@@ -281,6 +283,9 @@ Yollar host köküne göredir. Süslü parantez içindeki değeri ilgili kimlikl
 | `POST /api/Service/{id}/deactivate` | JWT | — | `DeactivateServiceCommand` | `Guid` | 200, 400 | deactivatedBy, ownerId, serviceId |
 | `GET /api/Service/{id}` | JWT | — | — | `ServiceDto` | 200, 404 | — |
 | `GET /api/Service/business/{businessId}` | JWT | `isActive bool? = null`, `pageNumber int = 1`, `pageSize int = 10` | — | `List<ServiceDto>` | 200, 404 | — |
+| `GET /api/Service/{serviceId}/employees` | JWT | — | — | `List<EmployeeDto>` | 200, 403, 404 | — |
+| `POST /api/Service/{serviceId}/employees` | JWT | — | `AssignServiceEmployeesRequest` | `List<Guid>` | 200, 400, 403, 404 | — |
+| `DELETE /api/Service/{serviceId}/employees/{employeeId}` | JWT | — | — | `Guid` | 200, 400, 403, 404 | — |
 | `GET /api/Service/search` | Açık | `businessId Guid? = null`, `serviceCategoryId Guid? = null`, `isActive bool? = null`, `searchTerm string? = null`, `pageNumber int = 1`, `pageSize int = 20` | — | `List<ServiceDto>` | 200, 400 | — |
 
 ## Subscription
@@ -346,6 +351,7 @@ Alan adları JSON yazımıyla verilmiştir. `?` null kabul eden C# tipini, `List
 | [AppointmentHistoryDto](../Rezervise.Application/Common/DTOs/AppointmentHistoryDto.cs) | `id Guid`, `appointmentId Guid`, `oldStatus EnumAppointmentStatus`, `newStatus EnumAppointmentStatus`, `changeReason string?`, `changedAt DateTime`, `changedBy string?`, `ipAddress string?`, `userAgent string?`, `additionalData Dictionary<string, object>?`, `oldStatusName string`, `newStatusName string` |
 | [ApproveTimeOffCommand](../Rezervise.Application/Features/Employees/Commands/ApproveTimeOff/ApproveTimeOffCommand.cs) | `timeOffId Guid`, `requesterId Guid` |
 | [AssignSubscriptionCommand](../Rezervise.Application/Features/Subscriptions/Commands/AssignSubscription/AssignSubscriptionCommand.cs) | `businessId Guid`, `planId Guid`, `startAt DateTime`, `endAt DateTime?` |
+| [AssignServiceEmployeesRequest](../Rezervise.Api.Mobil/Controllers/ServiceController.cs) | `employeeIds List<Guid>` |
 | [AttributeAppointmentCommand](../Rezervise.Application/Features/Marketing/Commands/AttributeAppointment/AttributeAppointmentCommand.cs) | `appointmentId Guid`, `businessId Guid`, `campaignId Guid?`, `trackingLinkId Guid?`, `firstTouchSource string?`, `lastTouchSource string?`, `attributionModel EnumAttributionModel` |
 | [AutocompleteItemDto](../Rezervise.Application/Common/DTOs/AutocompleteItemDto.cs) | `id string`, `name string`, `type string`, `parentId string?`, `parentName string?` |
 | [AvailableSlotDto](../Rezervise.Application/Common/DTOs/AvailableSlotDto.cs) | `startTime DateTime`, `endTime DateTime`, `isAvailable bool` |
@@ -496,6 +502,7 @@ Alan adları JSON yazımıyla verilmiştir. `?` null kabul eden C# tipini, `List
 | [UpdateCategoryCommand](../Rezervise.Application/Features/BusinessCategories/Commands/UpdateCategory/UpdateCategoryCommand.cs) | `categoryId Guid`, `name string`, `description string?`, `iconUrl string?`, `imageUrl string?`, `displayOrder int`, `isActive bool`, `correspondingBusinessType EnumBusinessType?`, `parentCategoryId Guid?` |
 | [UpdateEmployeeAccountRequest](../Rezervise.Api.Mobil/Controllers/EmployeesController.cs) | `email string?`, `password string?` |
 | [UpdateEmployeeCommand](../Rezervise.Application/Features/Employees/Commands/UpdateEmployee/UpdateEmployeeCommand.cs) | `employeeId Guid`, `businessId Guid`, `ownerId Guid`, `firstName string`, `lastName string`, `title string?`, `bio string?`, `profilePictureUrl string?`, `phoneNumber string`, `email string?`, `displayOrder int` |
+| [UpdateEmployeeServicesRequest](../Rezervise.Api.Mobil/Controllers/EmployeesController.cs) | `serviceIds List<Guid>` |
 | [UpdateReviewCommand](../Rezervise.Application/Features/Reviews/Commands/UpdateReview/UpdateReviewCommand.cs) | `reviewId Guid`, `userId Guid`, `rating int`, `comment string` |
 | [UpdateServiceCommand](../Rezervise.Application/Features/Services/Commands/UpdateService/UpdateServiceCommand.cs) | `serviceId Guid`, `businessId Guid`, `ownerId Guid`, `name string`, `description string?`, `price decimal?`, `currency string`, `durationInMinutes int`, `serviceCategoryId Guid` |
 | [UpdateUserLanguageCommand](../Rezervise.Application/Features/Users/Commands/UpdateUserLanguage/UpdateUserLanguageCommand.cs) | `userId Guid`, `languageCode string` |

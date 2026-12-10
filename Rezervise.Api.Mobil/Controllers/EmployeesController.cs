@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
@@ -6,10 +7,12 @@ using Rezervise.Application.Features.Employees.Commands.DeactivateEmployee;
 using Rezervise.Application.Features.Employees.Commands.LinkEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.RemoveEmployeeAccount;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeAccount;
+using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeServices;
 using Rezervise.Application.Features.Employees.Commands.UpdateEmployeeWorkingHours;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeAccount;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeById;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeePermissions;
+using Rezervise.Application.Features.Employees.Queries.GetEmployeeServices;
 using Rezervise.Application.Features.Employees.Queries.GetEmployeeWorkingHours;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -152,6 +155,70 @@ namespace Rezervise.Api.Controllers
         }
 
         /// <summary>
+        /// Çalışanın verebildiği hizmetleri getirir. İşletme yöneticisi her
+        /// çalışanı, normal çalışan yalnızca kendi listesini görebilir.
+        /// </summary>
+        [HttpGet("{employeeId:guid}/services")]
+        [HttpGet("/api/Employee/{employeeId:guid}/services")]
+        [ProducesResponseType(typeof(Result<List<ServiceDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<ServiceDto>>), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(Result<List<ServiceDto>>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetServices(Guid employeeId)
+        {
+            var result = await _mediator.Send(new GetEmployeeServicesQuery
+            {
+                EmployeeId = employeeId
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            if (result.Error?.Code == "UNAUTHORIZED")
+                return Unauthorized(result);
+
+            return NotFound(result);
+        }
+
+        /// <summary>
+        /// Çalışanın hizmet listesini verilen listeyle eşitler. Yalnızca
+        /// işletme yöneticisi kullanabilir; diğer çalışanların bağlarına
+        /// dokunulmaz.
+        /// </summary>
+        [HttpPut("{employeeId:guid}/services")]
+        [HttpPut("/api/Employee/{employeeId:guid}/services")]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateServices(
+            Guid employeeId,
+            [FromBody] UpdateEmployeeServicesRequest body)
+        {
+            var result = await _mediator.Send(new UpdateEmployeeServicesCommand
+            {
+                EmployeeId = employeeId,
+                ServiceIds = body.ServiceIds
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            if (result.Error?.Code == "UNAUTHORIZED")
+                return Unauthorized(result);
+
+            if (result.Error?.Code == "NOT_FOUND")
+                return NotFound(result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
         /// Çalışanın haftalık çalışma saatlerini topluca günceller
         /// (yalnızca işletme yöneticisi).
         /// </summary>
@@ -290,6 +357,15 @@ namespace Rezervise.Api.Controllers
         {
             public string? Email { get; init; }
             public string? Password { get; init; }
+        }
+
+        /// <summary>
+        /// Çalışanın hizmet listesini eşitleme isteği. Bilinmeyen alanlar reddedilir.
+        /// </summary>
+        [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+        public sealed class UpdateEmployeeServicesRequest
+        {
+            public List<Guid> ServiceIds { get; init; } = new();
         }
     }
 }

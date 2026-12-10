@@ -1,11 +1,15 @@
+using System.Text.Json.Serialization;
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Services.Commands.ActivateService;
+using Rezervise.Application.Features.Services.Commands.AssignEmployeesToService;
 using Rezervise.Application.Features.Services.Commands.CreateService;
 using Rezervise.Application.Features.Services.Commands.DeactivateService;
+using Rezervise.Application.Features.Services.Commands.RemoveEmployeeFromService;
 using Rezervise.Application.Features.Services.Commands.UpdateService;
 using Rezervise.Application.Features.Services.Queries.GetServiceById;
+using Rezervise.Application.Features.Services.Queries.GetServiceEmployees;
 using Rezervise.Application.Features.Services.Queries.GetServicesByBusiness;
 using Rezervise.Application.Features.Services.Queries.SearchServices;
 using MediatR;
@@ -214,8 +218,106 @@ namespace Rezervise.Api.Controllers
 
             return NotFound(result);
         }
+
         /// <summary>
-        /// Hizmet arar. İşletme, kategori veya arama terimine göre filtrelenebilir.
+        /// Hizmete bağlı çalışanları getirir.
+        /// </summary>
+        /// <param name="serviceId">Hizmet ID'si</param>
+        [HttpGet("{serviceId:guid}/employees")]
+        [ProducesResponseType(typeof(Result<List<EmployeeDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<EmployeeDto>>), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(Result<List<EmployeeDto>>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetEmployees(Guid serviceId)
+        {
+            var result = await _mediator.Send(new GetServiceEmployeesQuery
+            {
+                ServiceId = serviceId
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            if (result.Error?.Code == "UNAUTHORIZED")
+                return Unauthorized(result);
+
+            return NotFound(result);
+        }
+
+        /// <summary>
+        /// Hizmete bir veya birden fazla çalışan bağlar. Zaten bağlı olan
+        /// çiftler için ikinci kayıt yazılmaz.
+        /// </summary>
+        /// <param name="serviceId">Hizmet ID'si</param>
+        /// <param name="body">Bağlanacak çalışan ID'leri</param>
+        [HttpPost("{serviceId:guid}/employees")]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(Result<List<Guid>>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> AssignEmployees(
+            Guid serviceId,
+            [FromBody] AssignServiceEmployeesRequest body)
+        {
+            var result = await _mediator.Send(new AssignEmployeesToServiceCommand
+            {
+                ServiceId = serviceId,
+                EmployeeIds = body.EmployeeIds
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            if (result.Error?.Code == "UNAUTHORIZED")
+                return Unauthorized(result);
+
+            if (result.Error?.Code == "NOT_FOUND")
+                return NotFound(result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Hizmet ile çalışan arasındaki tek bağı kaldırır. Çalışan ve hizmet
+        /// kayıtları silinmez.
+        /// </summary>
+        /// <param name="serviceId">Hizmet ID'si</param>
+        /// <param name="employeeId">Çalışan ID'si</param>
+        [HttpDelete("{serviceId:guid}/employees/{employeeId:guid}")]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> RemoveEmployee(Guid serviceId, Guid employeeId)
+        {
+            var result = await _mediator.Send(new RemoveEmployeeFromServiceCommand
+            {
+                ServiceId = serviceId,
+                EmployeeId = employeeId
+            });
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            if (result.Error?.Code == "FORBIDDEN")
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
+            if (result.Error?.Code == "UNAUTHORIZED")
+                return Unauthorized(result);
+
+            if (result.Error?.Code == "NOT_FOUND")
+                return NotFound(result);
+
+            return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Hizmet araması. İşletme, kategori veya arama terimine göre filtrelenebilir.
         /// </summary>
         [HttpGet("search")]
         [AllowAnonymous]
@@ -245,6 +347,15 @@ namespace Rezervise.Api.Controllers
                 return Ok(result);
 
             return BadRequest(result);
+        }
+
+        /// <summary>
+        /// Hizmete çalışan bağlama isteği. Bilinmeyen alanlar reddedilir.
+        /// </summary>
+        [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+        public sealed class AssignServiceEmployeesRequest
+        {
+            public List<Guid> EmployeeIds { get; init; } = new();
         }
     }
 }
