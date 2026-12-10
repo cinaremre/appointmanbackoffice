@@ -16,7 +16,14 @@ public sealed class FakeTokenService : ITokenService
     /// <summary>Uretilen refresh token degeri.</summary>
     public const string RefreshToken = "test-refresh-token";
 
-    public string GenerateAccessToken(User user) => $"{AccessToken}-{user.Id:N}";
+    /// <summary>Kac kez access token uretildigi; reddedilen girislerde 0 kalmali.</summary>
+    public int GenerateAccessTokenCalls { get; private set; }
+
+    public string GenerateAccessToken(User user)
+    {
+        GenerateAccessTokenCalls++;
+        return $"{AccessToken}-{user.Id:N}";
+    }
 
     public string GenerateRefreshToken() => RefreshToken;
 

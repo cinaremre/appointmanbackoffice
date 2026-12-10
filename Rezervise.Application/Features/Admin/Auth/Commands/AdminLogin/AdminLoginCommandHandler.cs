@@ -1,7 +1,7 @@
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
+using Rezervise.Application.Common.Security;
 using Rezervise.Domain.Entities;
-using Rezervise.Domain.Enums;
 using Rezervise.Domain.Interfaces;
 using MediatR;
 
@@ -48,11 +48,16 @@ namespace Rezervise.Application.Features.Admin.Auth.Commands.AdminLogin
 
         private readonly IRepository<User> _userRepository;
         private readonly ITokenService _tokenService;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public AdminLoginCommandHandler(IRepository<User> userRepository, ITokenService tokenService)
+        public AdminLoginCommandHandler(
+            IRepository<User> userRepository,
+            ITokenService tokenService,
+            IUnitOfWork unitOfWork)
         {
             _userRepository = userRepository;
             _tokenService = tokenService;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<Result<AdminLoginResponse>> Handle(AdminLoginCommand request, CancellationToken cancellationToken)
@@ -71,15 +76,30 @@ namespace Rezervise.Application.Features.Admin.Auth.Commands.AdminLogin
                 var user = users.FirstOrDefault();
 
                 // Bilinmeyen hesap ve yanlış parola aynı sabit cevabı alır.
-                if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+                if (user is null)
                     return Result<AdminLoginResponse>.Failure(Error.Unauthorized("Auth.InvalidCredentials"));
 
-                if (user.IsLockedOut)
-                    return Result<AdminLoginResponse>.Failure(Error.Unauthorized("Auth.AccountLocked"));
+                // Mobil girişle aynı politika: idari kilit, pasif hesap ve süreli kilit
+                // parola doğrulanmadan önce reddedilir.
+                var accessDecision = LoginAccessPolicy.Evaluate(user);
+
+                if (!accessDecision.IsAllowed)
+                    return Result<AdminLoginResponse>.Failure(Error.Unauthorized(accessDecision.ErrorCode));
+
+                if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+                {
+                    LoginAccessPolicy.RegisterFailedAttempt(user);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                    return Result<AdminLoginResponse>.Failure(Error.Unauthorized("Auth.InvalidCredentials"));
+                }
 
                 // Rol kontrolü: backoffice yalnızca yönetici rollerine açıktır.
                 if (!BackOfficeRoles.Contains(user.Role.ToString()))
                     return Result<AdminLoginResponse>.Failure(Error.Unauthorized("Auth.InvalidCredentials"));
+
+                LoginAccessPolicy.RegisterSuccessfulLogin(user);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 var accessToken = _tokenService.GenerateAccessToken(user);
 

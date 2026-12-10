@@ -137,6 +137,27 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddApiRateLimiting(builder.Configuration);
 
+// Ters proxy arkasında istemci IP'si ve şeması doğru okunur. X-Forwarded-*
+// başlıkları yalnızca yapılandırmada açıkça güvenilen ağlardan kabul edilir.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+
+    var networks = builder.Configuration
+        .GetSection("ForwardedHeaders:KnownIPNetworks")
+        .Get<string[]>() ?? [];
+
+    foreach (var cidr in networks)
+    {
+        if (System.Net.IPNetwork.TryParse(cidr, out var network))
+            options.KnownIPNetworks.Add(network);
+    }
+});
+
 // CORS: açık izin listesi dışında wildcard kullanılmaz; wildcard origin ile
 // credential birlikte asla açılmaz.
 var corsSettings = builder.Configuration.GetSection(CorsSettings.SectionName).Get<CorsSettings>()
@@ -211,11 +232,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // Ters proxy arkasında istemci IP'si ve şeması doğru okunur.
-// Varsayılan olarak yalnızca loopback proxy'lere güvenilir; dağıtımda KnownProxies/KnownNetworks eklenmelidir.
-app.UseForwardedHeaders(new ForwardedHeadersOptions
-{
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-});
+// Güvenilen ağlar yapılandırmadan gelir (ForwardedHeaders:KnownIPNetworks).
+app.UseForwardedHeaders();
 
 // Kimlik doğrulama önce çalışır: kullanıcı bazlı kültür sağlayıcısı
 // HttpContext.User içindeki dil claim'ini okuyabilmelidir.
@@ -298,7 +316,10 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
-        await SeedOrchestrator.SeedAllAsync(dbContext, logger);
+        await SeedOrchestrator.SeedAllAsync(dbContext, logger, app.Environment.EnvironmentName);
+
+        await InitialAdminBootstrapper.EnsureCreatedAsync(
+            dbContext, builder.Configuration, logger, app.Environment.EnvironmentName);
     }
     finally
     {

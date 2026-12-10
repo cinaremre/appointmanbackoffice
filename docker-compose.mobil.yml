@@ -34,9 +34,11 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - ASPNETCORE_URLS=http://0.0.0.0:8080
       - ASPNETCORE_HTTP_PORTS=
+      # Production/Test gibi geliştirme dışı ortamlarda AllowedHosts açık liste olmalı.
+      - AllowedHosts=${ALLOWED_HOSTS:-apiapp.rezervise.com;127.0.0.1;localhost}
       - ConnectionStrings__DefaultConnection=Server=db;Database=AppointManDb;User=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=False
       # appsettings.json is secret-free by design; the signing key is injected here.
       - JwtSettings__Secret=${JWT_SECRET}

@@ -10,8 +10,23 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
         /// Tüm seed datalarını sırayla ekler.
         /// Sıralama foreign key bağımlılıklarına göre yapılmıştır.
         /// </summary>
-        public static async Task SeedAllAsync(AppDbContext context, ILogger logger)
+        /// <param name="context">Uygulama veritabanı bağlamı.</param>
+        /// <param name="logger">Logger.</param>
+        /// <param name="environmentName">
+        /// ASP.NET Core ortam adı. Demo veri yalnızca Development/Test ortamlarında yüklenir.
+        /// </param>
+        public static async Task SeedAllAsync(AppDbContext context, ILogger logger, string? environmentName)
         {
+            // Üretim/hazırlık ortamlarında örnek hesaplar ve sabit parola özetleri
+            // oluşturulmaz. Bu kontrol herhangi bir DB bağlantısından önce çalışır.
+            if (!SeedEnvironmentPolicy.ShouldSeed(environmentName))
+            {
+                logger.LogInformation(
+                    "Seed atlandı: ortam '{Environment}'. Demo veri yalnızca Development/Test ortamlarında yüklenir.",
+                    environmentName);
+                return;
+            }
+
             logger.LogInformation("=== SEED İŞLEMİ BAŞLIYOR ===");
 
             // Çoklu instance koruması: uygulama aynı anda birden fazla instance ile

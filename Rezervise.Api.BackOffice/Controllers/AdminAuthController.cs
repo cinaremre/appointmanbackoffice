@@ -1,7 +1,9 @@
 using Rezervise.Application.Features.Admin.Auth.Commands.AdminLogin;
+using Rezervise.BackOffice.Api.RateLimiting;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Rezervise.BackOffice.Api.Controllers
 {
@@ -26,6 +28,7 @@ namespace Rezervise.BackOffice.Api.Controllers
         /// </summary>
         [AllowAnonymous]
         [HttpPost("login")]
+        [EnableRateLimiting(BackOfficeRateLimitingExtensions.AuthPolicy)]
         [ProducesResponseType(typeof(AdminLoginResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

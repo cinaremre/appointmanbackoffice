@@ -83,23 +83,19 @@ namespace Rezervise.Application.Features.Users.Commands.Login
                     return Result<LoginResponse>.Failure(Error.Unauthorized("Auth.InvalidCredentials"));
                 }
 
-                // Locked accounts are rejected before the password is even verified.
-                if (user.IsLockedOut)
-                {
-                    _metrics.RecordLoginAttempt("locked");
-                    return Result<LoginResponse>.Failure(Error.Unauthorized("Auth.AccountLocked"));
-                }
+                // Aktiflik, idari kilit ve süreli kilit tek politikadan değerlendirilir;
+                // backoffice girişi de aynı politikayı kullanır.
+                var accessDecision = LoginAccessPolicy.Evaluate(user);
 
-                // Devre dışı bırakılmış / silinmiş hesaplar giriş yapamaz.
-                if (user.AccountStatus != EnumAccountStatus.Active)
+                if (!accessDecision.IsAllowed)
                 {
-                    _metrics.RecordLoginAttempt("account_disabled");
-                    return Result<LoginResponse>.Failure(Error.Unauthorized("Auth.AccountDisabled"));
+                    _metrics.RecordLoginAttempt(accessDecision.MetricOutcome ?? "account_disabled");
+                    return Result<LoginResponse>.Failure(Error.Unauthorized(accessDecision.ErrorCode));
                 }
 
                 if (!BCryptNet.Verify(request.Password, user.PasswordHash))
                 {
-                    user.RegisterFailedLogin(AccountLockoutPolicy.MaxFailedAccessAttempts, AccountLockoutPolicy.LockoutDuration);
+                    LoginAccessPolicy.RegisterFailedAttempt(user);
                     await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                     _metrics.RecordLoginAttempt("invalid_credentials");
@@ -134,7 +130,7 @@ namespace Rezervise.Application.Features.Users.Commands.Login
                     pendingApproval = unapproved.Any();
                 }
 
-                user.RegisterSuccessfulLogin();
+                LoginAccessPolicy.RegisterSuccessfulLogin(user);
 
                 // Only the hash is persisted: a database leak must not expose usable tokens.
                 user.IssueRefreshToken(

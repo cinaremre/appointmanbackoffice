@@ -4,20 +4,19 @@ using Rezervise.Application.Common.Serialization;
 using Rezervise.BackOffice.Api.Configuration;
 using Rezervise.BackOffice.Api.Extensions;
 using Rezervise.BackOffice.Api.Middleware;
+using Rezervise.BackOffice.Api.RateLimiting;
 using Rezervise.Infrastructure;
 using Rezervise.Infrastructure.Persistence.Context;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
-using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
+using System.Net;
 using System.Text;
 using System.Security.Claims;
-using Rezervise.Application;
-using Rezervise.Infrastructure;
 using Rezervise.Infrastructure.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -116,17 +115,29 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database");
 
 // ===== Rate limiting: backoffice ayrı pencere =====
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+// Genel sınır uygulama düzeyinde bağlanır; giriş uçları daha sıkı politikayı kullanır.
+builder.Services.AddBackOfficeRateLimiting(builder.Configuration);
 
-    options.AddPolicy("BackOfficeGlobal", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        partition => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 120,
-            Window = TimeSpan.FromMinutes(1)
-        }));
+// ===== Ters proxy: gerçek istemci IP'si ve şeması =====
+// Yalnızca yapılandırmada açıkça güvenilen ağlardan gelen X-Forwarded-* başlıkları
+// kabul edilir. Üretimde nginx/Apache'in bulunduğu özel ağlar buraya yazılır.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+
+    var networks = builder.Configuration
+        .GetSection("ForwardedHeaders:KnownIPNetworks")
+        .Get<string[]>() ?? [];
+
+    foreach (var cidr in networks)
+    {
+        if (System.Net.IPNetwork.TryParse(cidr, out var network))
+            options.KnownIPNetworks.Add(network);
+    }
 });
 
 // ===== CORS: backoffice origin allowlist =====
@@ -154,9 +165,9 @@ if (builder.Environment.IsDevelopment())
 var app = builder.Build();
 
 // ===== Pipeline =====
-app.UseMiddleware<BackOfficeExceptionMiddleware>();
+app.UseForwardedHeaders();
 
-app.UseRateLimiter();
+app.UseMiddleware<BackOfficeExceptionMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -167,6 +178,11 @@ if (app.Environment.IsDevelopment())
 app.UseCors("BackOffice");
 
 app.UseAuthentication();
+
+// Kimlik çözüldükten sonra çalışır: oturum açmış istemci kullanıcı bazında,
+// anonim istemci gerçek IP bazında sınırlanır.
+app.UseRateLimiter();
+
 app.UseAuthorization();
 
 // Health endpoint: orkestrasyon ve izleme için (doküman 20.2). DB erişilemezse
@@ -209,7 +225,11 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
-        await Rezervise.Infrastructure.Persistence.SeedData.SeedOrchestrator.SeedAllAsync(dbContext, logger);
+        await Rezervise.Infrastructure.Persistence.SeedData.SeedOrchestrator.SeedAllAsync(
+            dbContext, logger, app.Environment.EnvironmentName);
+
+        await Rezervise.Infrastructure.Persistence.SeedData.InitialAdminBootstrapper.EnsureCreatedAsync(
+            dbContext, builder.Configuration, logger, app.Environment.EnvironmentName);
     }
     finally
     {
