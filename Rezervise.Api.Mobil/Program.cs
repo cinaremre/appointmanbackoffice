@@ -201,6 +201,10 @@ builder.Services.AddControllers(options =>
     // Tüm tarih alanları UTC "Z" ekiyle serileştirilir: mobil taraf saat dilimini
     // kaybedip yanlış yerel saat göstermesin (randevu, slot, personel vb. hepsi).
     options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+
+    // Sayısal enum alanları korunur; yanıta "{alanAdı}Name" biçiminde Türkçe
+    // metin alanı eklenir. Tek kural olduğu için tüm DTO'ları kapsar.
+    options.JsonSerializerOptions.TypeInfoResolverChain.Insert(0, new EnumNameJsonTypeInfoResolver());
 });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -225,7 +229,13 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+// Swagger varsayılan olarak yalnızca Development'ta açıktır. Test gibi diğer
+// ortamlarda açmak/kapatmak için "Swagger:Enabled" (env: Swagger__Enabled)
+// ayarı kullanılır; kod değişikliği gerekmez. Kapatmak için false yeterlidir.
+var swaggerEnabled = app.Configuration.GetValue<bool?>("Swagger:Enabled")
+                     ?? app.Environment.IsDevelopment();
+
+if (swaggerEnabled)
 {
     app.UseSwagger();
     app.UseSwaggerUI();

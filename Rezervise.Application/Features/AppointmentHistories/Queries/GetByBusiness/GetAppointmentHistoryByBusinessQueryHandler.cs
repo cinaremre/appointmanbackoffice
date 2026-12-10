@@ -3,6 +3,7 @@ using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Helpers;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
+using Rezervise.Application.Common.Serialization;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Interfaces;
 using MediatR;
@@ -97,8 +98,8 @@ namespace Rezervise.Application.Features.AppointmentHistories.Queries.GetByBusin
                     IpAddress = h.IpAddress,
                     UserAgent = h.UserAgent,
                     AdditionalData = h.AdditionalData,
-                    OldStatusName = h.OldStatus.ToString(),
-                    NewStatusName = h.NewStatus.ToString()
+                    OldStatusName = EnumDisplayNames.Get(h.OldStatus),
+                    NewStatusName = EnumDisplayNames.Get(h.NewStatus)
                 }).ToList();
 
                 return Result<List<AppointmentHistoryDto>>.Success(dtos);
