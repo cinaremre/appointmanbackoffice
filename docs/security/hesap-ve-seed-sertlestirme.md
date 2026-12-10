@@ -26,8 +26,12 @@ Mobil compose dosyası ortam adını `.env` üzerinden okur:
 
 ```text
 ASPNETCORE_ENVIRONMENT=Test
-ALLOWED_HOSTS=apiapp.rezervise.com;127.0.0.1;localhost
+ALLOWED_HOSTS=apiapp.rezervise.com;104.247.163.45;127.0.0.1;localhost
 ```
+
+Ters proxy arka uca giderken `Host` başlığını değiştiriyorsa proxy'nin
+gönderdiği değer de listeye eklenmelidir; aksi halde Kestrel `400 Invalid
+Hostname` döner.
 
 Backoffice compose dosyası `Production` olarak kalır. Prod'a geçerken
 `ASPNETCORE_ENVIRONMENT=Production` yapılır; seed artık çalışmaz.
