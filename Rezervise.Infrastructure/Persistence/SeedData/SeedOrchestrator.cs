@@ -107,6 +107,9 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
                 // 14. Bildirimler (User gerektirir)
                 await NotificationSeed.SeedAsync(context, logger);
 
+                // 15. Abonelik ayarları ve örnek paketler (bağımsız)
+                await SubscriptionSeed.SeedAsync(context, logger);
+
                 await transaction.CommitAsync();
 
                 logger.LogInformation("=== SEED İŞLEMİ TAMAMLANDI ===");

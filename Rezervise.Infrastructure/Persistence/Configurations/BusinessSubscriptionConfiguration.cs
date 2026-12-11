@@ -33,6 +33,33 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired()
                 .HasConversion<int>();
 
+            builder.Property(x => x.BillingPeriod)
+                .IsRequired()
+                .HasConversion<int>()
+                .HasDefaultValue(EnumBillingPeriod.Monthly);
+
+            builder.Property(x => x.PlanPriceId).IsRequired(false);
+
+            builder.Property(x => x.LockedNetAmount).HasPrecision(18, 2);
+            builder.Property(x => x.LockedVatRate).HasPrecision(5, 2);
+            builder.Property(x => x.LockedGrossAmount).HasPrecision(18, 2);
+            builder.Property(x => x.Currency).HasMaxLength(3);
+
+            builder.Property(x => x.PriceLockedUntil).IsRequired(false);
+            builder.Property(x => x.TrialStartedAt).IsRequired(false);
+            builder.Property(x => x.TrialEndsAt).IsRequired(false);
+            builder.Property(x => x.CurrentPeriodStart).IsRequired(false);
+            builder.Property(x => x.CurrentPeriodEnd).IsRequired(false);
+
+            builder.Property(x => x.AutoRenew)
+                .IsRequired()
+                .HasDefaultValue(true);
+
+            builder.Property(x => x.CancelledAt).IsRequired(false);
+            builder.Property(x => x.CancelEffectiveAt).IsRequired(false);
+            builder.Property(x => x.SuspendedAt).IsRequired(false);
+            builder.Property(x => x.ResumedAt).IsRequired(false);
+
             builder.HasOne(x => x.Plan)
                 .WithMany()
                 .HasForeignKey(x => x.PlanId)

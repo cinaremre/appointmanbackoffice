@@ -297,7 +297,30 @@ public static class EnumDisplayNames
             [typeof(EnumSubscriptionStatus)] = Map(
                 (EnumSubscriptionStatus.Active, "Aktif"),
                 (EnumSubscriptionStatus.Expired, "Süresi Doldu"),
-                (EnumSubscriptionStatus.Cancelled, "İptal Edildi")),
+                (EnumSubscriptionStatus.Cancelled, "İptal Edildi"),
+                (EnumSubscriptionStatus.Trial, "Deneme"),
+                (EnumSubscriptionStatus.PastDue, "Ödeme Gecikti"),
+                (EnumSubscriptionStatus.Suspended, "Askıya Alındı")),
+
+            [typeof(EnumSubscriptionPaymentStatus)] = Map(
+                (EnumSubscriptionPaymentStatus.Pending, "Beklemede"),
+                (EnumSubscriptionPaymentStatus.Paid, "Ödendi"),
+                (EnumSubscriptionPaymentStatus.Failed, "Başarısız"),
+                (EnumSubscriptionPaymentStatus.Refunded, "İade Edildi"),
+                (EnumSubscriptionPaymentStatus.PartiallyRefunded, "Kısmen İade Edildi")),
+
+            [typeof(EnumInvoiceStatus)] = Map(
+                (EnumInvoiceStatus.NotRequired, "Gerekmiyor"),
+                (EnumInvoiceStatus.Pending, "Fatura Bekliyor"),
+                (EnumInvoiceStatus.Queued, "Kuyrukta"),
+                (EnumInvoiceStatus.Invoiced, "Faturalandırıldı"),
+                (EnumInvoiceStatus.Failed, "Fatura Başarısız")),
+
+            [typeof(EnumMandateStatus)] = Map(
+                (EnumMandateStatus.PendingProviderSetup, "Sağlayıcı Kurulumu Bekliyor"),
+                (EnumMandateStatus.Active, "Aktif"),
+                (EnumMandateStatus.Cancelled, "İptal Edildi"),
+                (EnumMandateStatus.Failed, "Başarısız")),
 
             [typeof(EnumTimeOffStatus)] = Map(
                 (EnumTimeOffStatus.Pending, "Onay Bekliyor"),

@@ -86,9 +86,17 @@ namespace Rezervise.Infrastructure.Persistence.Context
         public DbSet<ImportRowResult> ImportRowResults { get; set; }
 
         // ===== Entitlement, izin ve geri çağırma (Modül 13-14-16) =====
-        public DbSet<FeatureDefinition> FeatureDefinitions { get; set; }        public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
+        public DbSet<FeatureDefinition> FeatureDefinitions { get; set; }
+        public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
         public DbSet<PlanFeature> PlanFeatures { get; set; }
         public DbSet<BusinessSubscription> BusinessSubscriptions { get; set; }
+
+        // ===== Abonelik fiyat, ödeme, talimat ve trial (Modül 14) =====
+        public DbSet<SubscriptionPlanPrice> SubscriptionPlanPrices { get; set; }
+        public DbSet<SubscriptionPayment> SubscriptionPayments { get; set; }
+        public DbSet<AutoPaymentMandate> AutoPaymentMandates { get; set; }
+        public DbSet<SubscriptionTrialExtension> SubscriptionTrialExtensions { get; set; }
+        public DbSet<SystemSetting> SystemSettings { get; set; }
         public DbSet<BusinessFeatureOverride> BusinessFeatureOverrides { get; set; }
         public DbSet<FeatureUsage> FeatureUsages { get; set; }
         public DbSet<CustomerCommunicationPreference> CustomerCommunicationPreferences { get; set; }

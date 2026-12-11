@@ -37,6 +37,12 @@ namespace Rezervise.Infrastructure
             services.AddScoped<IWorkflowAuditSink, LoggingWorkflowAuditSink>();
             // Özellik erişimi: override > abonelik planı > varsayılan (Modül 14)
             services.AddScoped<IFeatureAccessService, FeatureAccessService>();
+
+            // Abonelik fiyat/KDV/dönem/trial/iade kurallarının tek kaynağı.
+            services.AddScoped<ISubscriptionPricingService, SubscriptionPricingService>();
+
+            // Ödeme sağlayıcısı: merchant yoksa NotConfigured döner, çökmez.
+            services.AddSingleton<IPaymentProvider, MasterpassPaymentProvider>();
             // Backoffice yönetici denetim kayıtları (Modül 21)
             services.AddScoped<IAdminAuditSink, AdminAuditSink>();
             return services;

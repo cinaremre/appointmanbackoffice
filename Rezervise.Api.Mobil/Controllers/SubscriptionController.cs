@@ -1,7 +1,15 @@
+using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Subscriptions.Commands.AssignSubscription;
+using Rezervise.Application.Features.Subscriptions.Commands.CancelMySubscription;
 using Rezervise.Application.Features.Subscriptions.Commands.CreatePlan;
 using Rezervise.Application.Features.Subscriptions.Commands.GrantFeatureOverride;
+using Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscription;
+using Rezervise.Application.Features.Subscriptions.Commands.RequestSubscriptionRefund;
+using Rezervise.Application.Features.Subscriptions.Queries.GetAvailableSubscriptionPlans;
+using Rezervise.Application.Features.Subscriptions.Queries.GetMySubscription;
+using Rezervise.Application.Features.Subscriptions.Queries.GetMySubscriptionPayments;
+using Rezervise.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,8 +18,8 @@ namespace Rezervise.Api.Controllers
 {
     /// <summary>
     /// Abonelik ve özellik entitlement yönetimi (doküman Modül 14).
-    /// Uçların tamamı platform yöneticisine açıktır; handler'larin içinde
-    /// de rol kontrolü yapılır, buradaki attribute savunma ikinci katmanıdır.
+    /// Plan/paket yönetimi platform yöneticisine; satın alma, iptal ve
+    /// ödeme/geçmiş uçları işletme sahibine açıktır.
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
@@ -25,11 +33,94 @@ namespace Rezervise.Api.Controllers
             _mediator = mediator;
         }
 
+        // ===== Mobil: kullanıcı / işletme sahibi =====
+
+        /// <summary>Geçerli tarihte satın alınabilir paketler ve fiyat dökümü.</summary>
+        [HttpGet("plans")]
+        public async Task<IActionResult> GetPlans(
+            [FromQuery] EnumBillingPeriod? billingPeriod,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(
+                new GetAvailableSubscriptionPlansQuery { BillingPeriod = billingPeriod },
+                cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>İşletmenin aboneliği (kilitli fiyat ve dönem bilgisiyle).</summary>
+        [HttpGet("me")]
+        public async Task<IActionResult> GetMySubscription(
+            [FromQuery] Guid businessId,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(
+                new GetMySubscriptionQuery { BusinessId = businessId },
+                cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Mobil ödeme ile abonelik satın alma / yenileme.</summary>
+        [HttpPost("purchase")]
+        public async Task<IActionResult> Purchase(
+            [FromBody] PurchaseSubscriptionCommand command,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(command, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Abonelik ödeme ve iade geçmişi.</summary>
+        [HttpGet("me/payments")]
+        public async Task<IActionResult> GetMyPayments(
+            [FromQuery] Guid businessId,
+            [FromQuery] DateTime? fromDate,
+            [FromQuery] DateTime? toDate,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetMySubscriptionPaymentsQuery
+            {
+                BusinessId = businessId,
+                FromDate = fromDate,
+                ToDate = toDate,
+                Page = page ?? 1,
+                PageSize = pageSize ?? 50
+            }, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Aboneliği içinde bulunulan ayın sonu itibarıyla iptal eder.</summary>
+        [HttpPost("me/cancel")]
+        public async Task<IActionResult> Cancel(
+            [FromBody] CancelMySubscriptionCommand command,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(command, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Yıllık abonelikte kullanılmayan tam aylar için iade talebi.</summary>
+        [HttpPost("me/refund")]
+        public async Task<IActionResult> Refund(
+            [FromBody] RequestSubscriptionRefundCommand command,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(command, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        // ===== Mobil: platform yöneticisi (mevcut akışlar) =====
+
         /// <summary>
         /// Yeni abonelik planı oluşturur ve özellik setini bağlar.
         /// </summary>
-        /// <param name="command">Plan bilgileri ve özellik listesi</param>
-        /// <returns>Oluşturulan planın ID'si</returns>
         [HttpPost("plan")]
         [Authorize(Roles = "Admin,SuperAdmin")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
@@ -51,13 +142,8 @@ namespace Rezervise.Api.Controllers
         /// <summary>
         /// İşletmeye abonelik planı atar; eski aktif abonelik düşürülür.
         /// </summary>
-        /// <param name="command">Atama bilgileri</param>
-        /// <returns>Oluşturulan aboneliğin ID'si</returns>
         [HttpPost("assign")]
         [Authorize(Roles = "Admin,SuperAdmin")]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Assign([FromBody] AssignSubscriptionCommand command)
         {
             var result = await _mediator.Send(command);
@@ -74,13 +160,8 @@ namespace Rezervise.Api.Controllers
         /// <summary>
         /// İşletmeye özellik bazlı geçici erişim kararı (override) verir.
         /// </summary>
-        /// <param name="command">Override bilgileri</param>
-        /// <returns>Oluşturulan override kaydının ID'si</returns>
         [HttpPost("override")]
         [Authorize(Roles = "Admin,SuperAdmin")]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> GrantOverride([FromBody] GrantFeatureOverrideCommand command)
         {
             var result = await _mediator.Send(command);
@@ -92,6 +173,21 @@ namespace Rezervise.Api.Controllers
                 return Forbid();
 
             return BadRequest(result);
+        }
+
+        private ObjectResult ErrorResult<T>(Result<T> result)
+        {
+            var status = result.Error!.Code switch
+            {
+                "PROVIDER_NOT_CONFIGURED" or "PRICE_PERIOD_OVERLAP" or "CONFLICT" => StatusCodes.Status409Conflict,
+                "SUBSCRIPTION_NOT_FOUND" or "NOT_FOUND" => StatusCodes.Status404NotFound,
+                "FORBIDDEN" => StatusCodes.Status403Forbidden,
+                "UNAUTHORIZED" => StatusCodes.Status401Unauthorized,
+                "INTERNAL_ERROR" => StatusCodes.Status500InternalServerError,
+                _ => StatusCodes.Status400BadRequest
+            };
+
+            return StatusCode(status, result);
         }
     }
 }

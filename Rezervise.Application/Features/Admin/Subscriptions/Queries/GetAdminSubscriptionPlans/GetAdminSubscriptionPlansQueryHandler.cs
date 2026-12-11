@@ -16,15 +16,18 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminSub
         private readonly IRepository<SubscriptionPlan> _planRepository;
         private readonly IRepository<PlanFeature> _planFeatureRepository;
         private readonly IRepository<FeatureDefinition> _featureDefinitionRepository;
+        private readonly IRepository<SubscriptionPlanPrice>? _priceRepository;
 
         public GetAdminSubscriptionPlansQueryHandler(
             IRepository<SubscriptionPlan> planRepository,
             IRepository<PlanFeature> planFeatureRepository,
-            IRepository<FeatureDefinition> featureDefinitionRepository)
+            IRepository<FeatureDefinition> featureDefinitionRepository,
+            IRepository<SubscriptionPlanPrice>? priceRepository = null)
         {
             _planRepository = planRepository;
             _planFeatureRepository = planFeatureRepository;
             _featureDefinitionRepository = featureDefinitionRepository;
+            _priceRepository = priceRepository;
         }
 
         public async Task<Result<IReadOnlyList<AdminSubscriptionPlanDto>>> Handle(
@@ -37,6 +40,10 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminSub
                 var plans = await _planRepository.FindAsync(p => !p.IsDeleted, cancellationToken);
                 var planFeatures = await _planFeatureRepository.FindAsync(f => !f.IsDeleted, cancellationToken);
                 var definitions = await _featureDefinitionRepository.FindAsync(d => !d.IsDeleted, cancellationToken);
+
+                var prices = _priceRepository is null
+                    ? Array.Empty<SubscriptionPlanPrice>()
+                    : (await _priceRepository.FindAsync(p => !p.IsDeleted, cancellationToken)).ToArray();
 
                 var definitionById = definitions.ToDictionary(d => d.Id);
 
@@ -59,6 +66,22 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminSub
                                 FeatureCode = definitionById[pf.FeatureId].Code,
                                 IsEnabled = pf.IsEnabled,
                                 IncludedQuota = pf.IncludedQuota
+                            })
+                            .ToList(),
+                        Prices = prices
+                            .Where(p => p.PlanId == plan.Id)
+                            .OrderByDescending(p => p.ValidFrom)
+                            .Select(p => new AdminSubscriptionPlanPriceDto
+                            {
+                                Id = p.Id,
+                                BillingPeriod = p.BillingPeriod,
+                                NetAmount = p.NetAmount,
+                                VatRate = p.VatRate,
+                                GrossAmount = p.GrossAmount,
+                                Currency = p.Currency,
+                                ValidFrom = p.ValidFrom,
+                                ValidTo = p.ValidTo,
+                                IsActive = p.IsActive
                             })
                             .ToList()
                     })

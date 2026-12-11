@@ -13,24 +13,33 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.CreatePlan
         private readonly IRepository<SubscriptionPlan> _planRepository;
         private readonly IRepository<PlanFeature> _planFeatureRepository;
         private readonly IRepository<FeatureDefinition> _featureDefinitionRepository;
+        private readonly IRepository<SubscriptionPlanPrice> _priceRepository;
+        private readonly ISubscriptionPricingService _pricing;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
         private readonly IWorkflowAuditSink _auditSink;
+        private readonly IDateTimeService _dateTime;
 
         public CreatePlanCommandHandler(
             IRepository<SubscriptionPlan> planRepository,
             IRepository<PlanFeature> planFeatureRepository,
             IRepository<FeatureDefinition> featureDefinitionRepository,
+            IRepository<SubscriptionPlanPrice> priceRepository,
+            ISubscriptionPricingService pricing,
             IUnitOfWork unitOfWork,
             ICurrentUserService currentUser,
-            IWorkflowAuditSink auditSink)
+            IWorkflowAuditSink auditSink,
+            IDateTimeService dateTime)
         {
             _planRepository = planRepository;
             _planFeatureRepository = planFeatureRepository;
             _featureDefinitionRepository = featureDefinitionRepository;
+            _priceRepository = priceRepository;
+            _pricing = pricing;
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
             _auditSink = auditSink;
+            _dateTime = dateTime;
         }
 
         public async Task<Result<Guid>> Handle(CreatePlanCommand request, CancellationToken cancellationToken)
@@ -63,6 +72,22 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.CreatePlan
                     request.BillingPeriod);
 
                 await _planRepository.AddAsync(plan, cancellationToken);
+
+                // 3b. İlk fiyat satırı: plan fiyatı KDV hariç kabul edilir;
+                // KDV dahil tutar tek kuraldan (Money) hesaplanır. Admin
+                // sonraki fiyatları fiyat uçlarından yönetir.
+                var breakdown = _pricing.CalculateFromNet(plan.Price, Domain.Common.Money.DefaultVatRate, plan.Currency);
+
+                var price = new SubscriptionPlanPrice(
+                    plan.Id,
+                    plan.BillingPeriod,
+                    breakdown.NetAmount,
+                    breakdown.VatRate,
+                    _dateTime.UtcNow,
+                    validTo: null,
+                    currency: breakdown.Currency);
+
+                await _priceRepository.AddAsync(price, cancellationToken);
 
                 // 4. Plan özellikleri oluştur.
                 foreach (var feature in request.Features)
