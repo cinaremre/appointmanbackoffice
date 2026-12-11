@@ -17,8 +17,9 @@ namespace Rezervise.BackOffice.Api.Common
         {
             var status = error.Code switch
             {
-                "NOT_FOUND" => StatusCodes.Status404NotFound,
-                "CONFLICT" => StatusCodes.Status409Conflict,
+                "NOT_FOUND" or "SUBSCRIPTION_NOT_FOUND" => StatusCodes.Status404NotFound,
+                "CONFLICT" or "PROVIDER_NOT_CONFIGURED" or "PRICE_PERIOD_OVERLAP"
+                    => StatusCodes.Status409Conflict,
                 "FORBIDDEN" => StatusCodes.Status403Forbidden,
                 "UNAUTHORIZED" => StatusCodes.Status401Unauthorized,
                 "INTERNAL_ERROR" => StatusCodes.Status500InternalServerError,
