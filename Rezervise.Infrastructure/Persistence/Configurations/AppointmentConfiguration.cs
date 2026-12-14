@@ -45,8 +45,18 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             builder.Property(x => x.ReminderSentAt)
                 .IsRequired(false);
 
+            // Kullanıcı hesabı olmayan (misafir) randevularda UserId null kalır.
             builder.Property(x => x.UserId)
-                .IsRequired();
+                .IsRequired(false);
+
+            // Misafir müşteri ad-soyad; yalnızca UserId null iken doludur.
+            builder.Property(x => x.GuestFirstName)
+                .IsRequired(false)
+                .HasMaxLength(50);
+
+            builder.Property(x => x.GuestLastName)
+                .IsRequired(false)
+                .HasMaxLength(50);
 
             builder.Property(x => x.BusinessId)
                 .IsRequired();

@@ -91,7 +91,8 @@ namespace Rezervise.Application.Features.Reengagement.Queries.GetReengagementCan
                     cancellationToken);
 
                 var futureAppointmentKeys = futureAppointments
-                    .Select(a => (a.UserId, a.ServiceId))
+                    .Where(a => a.UserId.HasValue)
+                    .Select(a => (a.UserId!.Value, a.ServiceId))
                     .ToHashSet();
 
                 var consentKnownCustomers = marketingPreferences

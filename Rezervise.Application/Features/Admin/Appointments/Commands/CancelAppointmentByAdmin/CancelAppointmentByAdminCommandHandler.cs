@@ -74,7 +74,7 @@ namespace Rezervise.Application.Features.Admin.Appointments.Commands.CancelAppoi
                     new CancelAppointmentCommand
                     {
                         AppointmentId = request.AppointmentId,
-                        UserId = appointment.UserId,
+                        UserId = appointment.UserId ?? Guid.Empty,
                         Reason = domainReason,
                         CancelledBy = $"Admin:{actorId}"
                     },

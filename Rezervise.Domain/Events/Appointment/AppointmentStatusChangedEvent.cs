@@ -5,7 +5,7 @@ namespace Rezervise.Domain.Events.Appointment
     public class AppointmentStatusChangedEvent : DomainEventBase
     {
         public Guid AppointmentId { get; }
-        public Guid UserId { get; }
+        public Guid? UserId { get; }
         public Guid BusinessId { get; }
         public Guid EmployeeId { get; }
         public EnumAppointmentStatus OldStatus { get; }
@@ -15,7 +15,7 @@ namespace Rezervise.Domain.Events.Appointment
 
         public AppointmentStatusChangedEvent(
             Guid appointmentId,
-            Guid userId,
+            Guid? userId,
             Guid businessId,
             Guid employeeId,
             EnumAppointmentStatus oldStatus,

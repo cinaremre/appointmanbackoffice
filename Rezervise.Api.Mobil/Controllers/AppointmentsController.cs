@@ -35,6 +35,18 @@ namespace Rezervise.Api.Controllers
         /// <summary>
         /// Yeni randevu oluşturur.
         /// </summary>
+        /// <remarks>
+        /// Müşteri iki biçimden biriyle tanımlanır:
+        /// <list type="bullet">
+        /// <item><description>Kayıtlı kullanıcı: <c>userId</c> gönderilir; misafir alanları boş bırakılır.</description></item>
+        /// <item><description>Misafir müşteri: <c>userId</c> gönderilmez; <c>guestFirstName</c> ve <c>guestLastName</c> zorunludur.</description></item>
+        /// </list>
+        /// İki biçim birlikte gönderilirse alan bazlı 400 (validation_error) döner.
+        /// Misafir randevuda kullanıcı hesabı oluşturulmaz ve hesap tabanlı
+        /// bildirim gönderilmez; ad-soyad randevuda saklanır.
+        /// Randevu yalnızca işletme sahibi veya o işletmenin çalışanı tarafından
+        /// oluşturulabilir.
+        /// </remarks>
         /// <param name="command">Randevu bilgileri</param>
         /// <param name="idempotencyKey">
         /// Aynı isteğin ağ tekrarı veya çift tıklama ile mükerrer gönderilmesini
@@ -46,6 +58,7 @@ namespace Rezervise.Api.Controllers
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Create(
             [FromBody] CreateAppointmentCommand command,
             [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null)
@@ -54,6 +67,10 @@ namespace Rezervise.Api.Controllers
             var requesterId = GetRequesterId();
             if (requesterId == Guid.Empty)
                 return Unauthorized(Result<Guid>.Failure(Error.Unauthorized("Auth.InvalidUser")));
+
+            // Guid.Empty "userId gönderilmedi" ile aynı anlama gelir.
+            if (command.UserId == Guid.Empty)
+                command.UserId = null;
 
             command.RequesterId = requesterId;
             command.IdempotencyKey = idempotencyKey;

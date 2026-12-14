@@ -8,7 +8,7 @@ namespace Rezervise.Domain.Events.Appointment
 
         public AppointmentRescheduledEvent(
             Guid appointmentId,
-            Guid userId,
+            Guid? userId,
             Guid businessId,
             Guid serviceId,
             Guid employeeId,

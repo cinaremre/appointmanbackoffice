@@ -15,15 +15,18 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
     {
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IRepository<Business> _businessRepository;
+        private readonly IRepository<Employee> _employeeRepository;
         private readonly ICurrentUserService _currentUser;
 
         public GetAppointmentsByBusinessQueryHandler(
             IRepository<Appointment> appointmentRepository,
             IRepository<Business> businessRepository,
+            IRepository<Employee> employeeRepository,
             ICurrentUserService currentUser)
         {
             _appointmentRepository = appointmentRepository;
             _businessRepository = businessRepository;
+            _employeeRepository = employeeRepository;
             _currentUser = currentUser;
         }
 
@@ -39,7 +42,21 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
                 if (business is null)
                     return Result<List<AppointmentDto>>.Failure(Error.NotFound("İşletme", request.BusinessId.ToString()));
 
-                if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
+                // İşletme sahibi veya o işletmenin aktif çalışanı listeleyebilir.
+                var canRead = CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId);
+
+                if (!canRead)
+                {
+                    var callerEmployee = await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                        _employeeRepository,
+                        _currentUser.UserId.Value,
+                        request.BusinessId,
+                        cancellationToken);
+
+                    canRead = callerEmployee is not null && callerEmployee.IsActive;
+                }
+
+                if (!canRead)
                     return Result<List<AppointmentDto>>.Failure(Error.Forbidden("Bu işletmenin randevularını görüntüleme yetkiniz yok."));
 
                 // 1. Filtreleme
@@ -106,7 +123,8 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
                     CreatedAt = a.CreatedAt,
 
                     // Ad alanları: işletme randevu listesinde dolu gelmeli.
-                    UserFullName = a.User?.GetFullName(),
+                    // Misafir randevuda hesap yoktur; ad-soyad randevudan gelir.
+                    UserFullName = a.GetCustomerFullName(),
                     UserEmail = a.User?.Email,
                     ServiceName = a.Service?.Name,
                     EmployeeFullName = a.Employee?.GetFullName(),

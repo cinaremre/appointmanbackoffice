@@ -18,10 +18,16 @@ namespace Rezervise.Domain.Entities
         public DateTime? ReminderSentAt { get; private set; }
 
         // Foreign Keys
-        public Guid UserId { get; private set; }
+        // Kullanıcı hesabı olmayan (işletme tarafından girilen) randevularda
+        // null kalır; müşteri adı misafir alanlarında saklanır.
+        public Guid? UserId { get; private set; }
         public Guid BusinessId { get; private set; }
         public Guid ServiceId { get; private set; }
         public Guid EmployeeId { get; private set; }
+
+        // Misafir müşteri bilgileri (yalnızca UserId null iken dolu).
+        public string? GuestFirstName { get; private set; }
+        public string? GuestLastName { get; private set; }
 
         // Navigation Properties
         public User User { get; private set; }
@@ -42,20 +48,44 @@ namespace Rezervise.Domain.Entities
         {
         }
 
+        // ===== MISAFIR MUSTERI CONSTRUCTOR (kullanıcı hesabı olmadan) =====
+        public Appointment(Guid businessId, Guid serviceId, Guid employeeId,
+                  DateTime appointmentDate, string guestFirstName, string guestLastName,
+                  string? notes = null)
+            : this(Guid.NewGuid(), null, businessId, serviceId, employeeId, appointmentDate,
+                  notes, validateDate: true, guestFirstName, guestLastName)
+        {
+        }
+
         // ===== ID'LI CONSTRUCTOR =====
-        public Appointment(Guid id, Guid userId, Guid businessId, Guid serviceId, Guid employeeId,
+        public Appointment(Guid id, Guid? userId, Guid businessId, Guid serviceId, Guid employeeId,
                   DateTime appointmentDate, string? notes = null)
             : this(id, userId, businessId, serviceId, employeeId, appointmentDate, notes, validateDate: true)
         {
         }
 
         // ===== SEED ICIN CONSTRUCTOR (validasyonsuz) =====
-        public Appointment(Guid id, Guid userId, Guid businessId, Guid serviceId, Guid employeeId,
-                  DateTime appointmentDate, string? notes, bool validateDate)
+        public Appointment(Guid id, Guid? userId, Guid businessId, Guid serviceId, Guid employeeId,
+                  DateTime appointmentDate, string? notes, bool validateDate,
+                  string? guestFirstName = null, string? guestLastName = null)
             : base(id)
         {
-            if (userId == Guid.Empty)
-                throw new ArgumentException("Kullanıcı ID boş olamaz.", nameof(userId));
+            var hasUser = userId.HasValue && userId.Value != Guid.Empty;
+            var hasGuestName = !string.IsNullOrWhiteSpace(guestFirstName)
+                || !string.IsNullOrWhiteSpace(guestLastName);
+
+            // İki müşteri biçimi aynı anda kullanılamaz.
+            if (hasUser && hasGuestName)
+                throw new DomainException("Appointment.CustomerFormConflict");
+
+            if (!hasUser)
+            {
+                if (string.IsNullOrWhiteSpace(guestFirstName) || string.IsNullOrWhiteSpace(guestLastName))
+                    throw new DomainException("Appointment.GuestNameRequired");
+
+                GuestFirstName = ValidateGuestName(guestFirstName);
+                GuestLastName = ValidateGuestName(guestLastName);
+            }
 
             if (businessId == Guid.Empty)
                 throw new ArgumentException("İşletme ID boş olamaz.", nameof(businessId));
@@ -66,7 +96,7 @@ namespace Rezervise.Domain.Entities
             if (employeeId == Guid.Empty)
                 throw new ArgumentException("Çalisan ID boş olamaz.", nameof(employeeId));
 
-            UserId = userId;
+            UserId = hasUser ? userId : null;
             BusinessId = businessId;
             ServiceId = serviceId;
             EmployeeId = employeeId;
@@ -134,6 +164,32 @@ namespace Rezervise.Domain.Entities
 
             Notes = notes;
             UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Randevu müşterisinin görünen adı. Kullanıcı hesabına bağlı
+        /// randevularda hesabın adı, misafir randevularda kayıtlı ad-soyad
+        /// kullanılır.
+        /// </summary>
+        public string? GetCustomerFullName()
+        {
+            var userName = User?.GetFullName();
+            if (!string.IsNullOrWhiteSpace(userName))
+                return userName;
+
+            if (string.IsNullOrWhiteSpace(GuestFirstName) && string.IsNullOrWhiteSpace(GuestLastName))
+                return null;
+
+            return $"{GuestFirstName} {GuestLastName}".Trim();
+        }
+
+        private static string ValidateGuestName(string value)
+        {
+            var trimmed = value.Trim();
+            if (trimmed.Length < 2 || trimmed.Length > 50)
+                throw new DomainException("Appointment.GuestNameLength");
+
+            return trimmed;
         }
 
         /// <summary>

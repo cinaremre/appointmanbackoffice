@@ -6,7 +6,7 @@ namespace Rezervise.Domain.Events.Appointment
 
         public AppointmentCompletedEvent(
             Guid appointmentId,
-            Guid userId,
+            Guid? userId,
             Guid businessId,
             Guid serviceId,
             Guid employeeId,

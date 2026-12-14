@@ -103,6 +103,37 @@ public static class TestData
         return appointment;
     }
 
+    /// <summary>
+    /// Kullanıcı hesabı olmayan (misafir) randevu üretir; müşteri adı
+    /// randevunun misafir alanlarında tutulur.
+    /// </summary>
+    public static Appointment NewGuestAppointment(
+        Guid id,
+        string guestFirstName,
+        string guestLastName,
+        Guid businessId,
+        Guid serviceId,
+        Guid employeeId,
+        DateTime appointmentDate,
+        EnumAppointmentStatus status = EnumAppointmentStatus.Pending,
+        DateTime? endTime = null)
+    {
+        var appointment = new Appointment(
+            businessId,
+            serviceId,
+            employeeId,
+            appointmentDate,
+            guestFirstName,
+            guestLastName,
+            notes: null);
+
+        // Seed kurucusu yerine misafir kurucusu kullanıldığı için geçmiş
+        // tarih kontrolü atlanır.
+        appointment.SetStatusForSeed(status, endTime: endTime);
+        appointment.ClearDomainEvents();
+        return appointment;
+    }
+
     public static User NewUser(Guid id, EnumUserRole role = EnumUserRole.Customer)
     {
         var user = new User(

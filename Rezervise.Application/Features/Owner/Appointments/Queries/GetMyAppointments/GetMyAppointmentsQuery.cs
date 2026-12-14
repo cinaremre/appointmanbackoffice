@@ -35,7 +35,7 @@ namespace Rezervise.Application.Features.Owner.Appointments.Queries.GetMyAppoint
     {
         public Guid Id { get; init; }
 
-        public Guid UserId { get; init; }
+        public Guid? UserId { get; init; }
 
         public Guid EmployeeId { get; init; }
 

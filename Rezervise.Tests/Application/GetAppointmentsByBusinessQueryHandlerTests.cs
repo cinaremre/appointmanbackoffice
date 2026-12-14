@@ -73,7 +73,9 @@ public class GetAppointmentsByBusinessQueryHandlerTests
         Assert.Equal(selected.Id, row.Id);
 
         var details = new GetAppointmentByIdQueryHandler(
-            new FakeRepository<Appointment>(appointments), TestCurrentUserService.For(CustomerId));
+            new FakeRepository<Appointment>(appointments),
+            new FakeRepository<Employee>(Array.Empty<Employee>()),
+            TestCurrentUserService.For(CustomerId));
         var detail = await details.Handle(new GetAppointmentByIdQuery { AppointmentId = row.Id }, CancellationToken.None);
         Assert.True(detail.IsSuccess);
         Assert.Equal(selected.EmployeeId, row.EmployeeId);
@@ -118,6 +120,7 @@ public class GetAppointmentsByBusinessQueryHandlerTests
         return new GetAppointmentsByBusinessQueryHandler(
             new FakeRepository<Appointment>(appointments),
             new FakeRepository<Business>(new[] { business }),
+            new FakeRepository<Employee>(Array.Empty<Employee>()),
             caller);
     }
 

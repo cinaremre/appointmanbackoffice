@@ -69,10 +69,15 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                 if (!_currentUser.IsAuthenticated || _currentUser.UserId is null)
                     return Result<Guid>.Failure(Error.Unauthorized("Auth.Unauthorized"));
 
-                // Gövdeye guevenilmez; isteği yapan kişi ambient kimlikten belirlenir.
+                // Gövdeye güvenilmez; isteği yapan kişi ambient kimlikten belirlenir.
                 var requesterId = _currentUser.UserId.Value;
                 request.RequesterId = requesterId;
                 var now = _dateTimeService.UtcNow;
+
+                // Müşteri biçimi: kayıtlı kullanıcı veya misafir ad-soyad.
+                // İkisinin birlikte gönderilmesi validator tarafından reddedilir.
+                var hasUserId = request.UserId.HasValue && request.UserId.Value != Guid.Empty;
+                var customerUserId = hasUserId ? request.UserId!.Value : (Guid?)null;
 
                 // Bütün kontroller ve yazmalar aynı SERIALIZABLE transaction içinde.
                 var result = await _unitOfWork.ExecuteInTransactionAsync(async token =>
@@ -148,7 +153,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                         return Result<Guid>.Failure(Error.BusinessRule("Çalışan bu hizmeti veremiyor."));
 
                     // 6. Yetki kontrolü - kimlik JWT üzerinden çözülür.
-                    var authorizationResult = CheckAuthorization(request, business);
+                    var authorizationResult = await CheckAuthorizationAsync(request, business, token);
                     if (authorizationResult.IsFailure)
                         return Result<Guid>.Failure(authorizationResult.Error!);
 
@@ -182,14 +187,22 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                     if (employee.IsOnApprovedTimeOff(localStart, localEnd))
                         return Result<Guid>.Failure(Error.BusinessRule("Çalışan bu tarihte izinde."));
 
-                    // 8. Kara liste kontrolü
-                    if (await IsBlacklistedAsync(request.UserId, request.BusinessId, token))
-                        return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
+                    // 8-9. Kullanıcı hesabına bağlı kontroller (kara liste ve
+                    //      peş peşe aktif randevu sınırı) yalnızca kayıtlı
+                    //      müşteri randevularında uygulanır. Misafir randevuda
+                    //      hesap olmadığı için atlanır.
+                    var activeAppointmentCount = 0;
+                    var activeLimitReached = false;
 
-                    // 9. 3. aktif randevu kontrolü (kayıt yazması çakışma sonrasına bırakılır)
-                    var activeAppointmentCount = await CountActiveAppointmentsAsync(
-                        request.UserId, request.BusinessId, now, token);
-                    var activeLimitReached = activeAppointmentCount >= 2;
+                    if (customerUserId is Guid customerId)
+                    {
+                        if (await IsBlacklistedAsync(customerId, request.BusinessId, token))
+                            return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
+
+                        activeAppointmentCount = await CountActiveAppointmentsAsync(
+                            customerId, request.BusinessId, now, token);
+                        activeLimitReached = activeAppointmentCount >= 2;
+                    }
 
                     // 10. Çakışma kontrolü: SERIALIZABLE + aralık kilidi ile tek transaction.
                     var hasConflict = await _bookingGuard.HasConflictAsync(
@@ -204,33 +217,46 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                     if (hasConflict)
                         return Result<Guid>.Failure(ConcurrencyErrors.BookingConflict());
 
-                    // 11. Çakışma sonrası kara liste tekrar kontrolü.
-                    if (await IsBlacklistedAsync(request.UserId, request.BusinessId, token))
-                        return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
-
-                    // 12. Limit asıldıysa kara listeye yazma ve kullanıcı kilidi aynı transaction'da.
-                    if (activeLimitReached)
+                    if (customerUserId is Guid confirmedCustomerId)
                     {
-                        var blacklistEntry = new BlacklistEntry(
-                            request.UserId,
-                            request.BusinessId,
-                            activeAppointmentCount + 1,
-                            "Peş peşe 3 aktif randevu");
+                        // 11. Çakışma sonrası kara liste tekrar kontrolü.
+                        if (await IsBlacklistedAsync(confirmedCustomerId, request.BusinessId, token))
+                            return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
 
-                        await _blacklistRepository.AddAsync(blacklistEntry, token);
-                        await CheckAndLockUserIfNeededAsync(request.UserId, token);
+                        // 12. Limit asıldıysa kara listeye yazma ve kullanıcı kilidi
+                        //     aynı transaction'da.
+                        if (activeLimitReached)
+                        {
+                            var blacklistEntry = new BlacklistEntry(
+                                confirmedCustomerId,
+                                request.BusinessId,
+                                activeAppointmentCount + 1,
+                                "Peş peşe 3 aktif randevu");
 
-                        return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
+                            await _blacklistRepository.AddAsync(blacklistEntry, token);
+                            await CheckAndLockUserIfNeededAsync(confirmedCustomerId, token);
+
+                            return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
+                        }
                     }
 
                     // 13. Randevu + idempotency kaydı
-                    var appointment = new Appointment(
-                        request.UserId,
-                        request.BusinessId,
-                        request.ServiceId,
-                        request.EmployeeId,
-                        start,
-                        request.Notes);
+                    var appointment = customerUserId is Guid appointmentCustomerId
+                        ? new Appointment(
+                            appointmentCustomerId,
+                            request.BusinessId,
+                            request.ServiceId,
+                            request.EmployeeId,
+                            start,
+                            request.Notes)
+                        : new Appointment(
+                            request.BusinessId,
+                            request.ServiceId,
+                            request.EmployeeId,
+                            start,
+                            request.GuestFirstName!.Trim(),
+                            request.GuestLastName!.Trim(),
+                            request.Notes);
 
                     // Bitiş saati her zaman yazılır; çakışma penceresi DB ile aynı olur.
                     appointment.SetEndTime(end);
@@ -268,21 +294,32 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         }
 
         // ===== YETKI KONTROLU =====
-        private Result CheckAuthorization(
+        private async Task<Result> CheckAuthorizationAsync(
             CreateAppointmentCommand request,
-            Business business)
+            Business business,
+            CancellationToken cancellationToken)
         {
-            // KURAL 1: Caller kendisi için randevu oluşturuyor veya yönetici.
-            if (CallerAuthorization.CanActAsUser(_currentUser, request.UserId))
+            var hasUserId = request.UserId.HasValue && request.UserId.Value != Guid.Empty;
+
+            // KURAL 1: Kayıtlı müşteri kendisi için randevu oluşturuyor veya yönetici.
+            if (hasUserId && CallerAuthorization.CanActAsUser(_currentUser, request.UserId!.Value))
                 return Result.Success();
 
-            // KURAL 2: İşletme sahibi çalışanına randevu oluşturuyor.
+            // KURAL 2: İşletme sahibi kendi işletmesinde randevu oluşturuyor.
             if (CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
                 return Result.Success();
 
-            // KURAL 3: Başka birine randevu oluşturma yetkisi yok.
+            // KURAL 3: İşletmenin aktif çalışanı yalnızca kendi işletmesinde
+            //          randevu oluşturabilir. Başka işletmede yetki yoktur.
+            var callerEmployee = await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                _employeeRepository, request.RequesterId, request.BusinessId, cancellationToken);
+
+            if (callerEmployee is not null && callerEmployee.IsActive)
+                return Result.Success();
+
+            // KURAL 4: Başka birine/işletmeye randevu oluşturma yetkisi yok.
             return Result.Failure(
-                Error.Forbidden("Başka bir kullanıcı adına randevu oluşturma yetkiniz yok."));
+                Error.Forbidden("Yalnızca kendi işletmenizde randevu oluşturabilirsiniz."));
         }
 
         // ===== KARA LISTE KONTROLU =====

@@ -11,13 +11,16 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentById
     public class GetAppointmentByIdQueryHandler : IRequestHandler<GetAppointmentByIdQuery, Result<AppointmentDto>>
     {
         private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IRepository<Employee> _employeeRepository;
         private readonly ICurrentUserService _currentUser;
 
         public GetAppointmentByIdQueryHandler(
             IRepository<Appointment> appointmentRepository,
+            IRepository<Employee> employeeRepository,
             ICurrentUserService currentUser)
         {
             _appointmentRepository = appointmentRepository;
+            _employeeRepository = employeeRepository;
             _currentUser = currentUser;
         }
 
@@ -36,7 +39,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentById
                     new[]
                     {
                         nameof(Appointment.Employee),   // EmployeeFullName, EmployeeTitle
-                        nameof(Appointment.User),       // UserFullName, UserEmail
+                        nameof(Appointment.User),       // UserFullName, UserEmail (misafirde null)
                         nameof(Appointment.Business),   // BusinessName
                         nameof(Appointment.Service)     // ServiceName
                     },
@@ -48,11 +51,23 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentById
                 if (appointment is null)
                     return Result<AppointmentDto>.Failure(Error.NotFound("Randevu", request.AppointmentId.ToString()));
 
-                // 3. Yetki: randevu sahibi, işletme sahibi veya yönetici.
+                // 3. Yetki: randevu sahibi, işletme sahibi, işletme çalışanı veya yönetici.
+                //    Misafir randevuda kullanıcı sahibi yoktur; işletme tarafı okur.
                 var canRead =
                     CallerAuthorization.CanActAsUser(_currentUser, appointment.UserId) ||
                     (appointment.Business is not null &&
                      CallerAuthorization.CanActForBusiness(_currentUser, appointment.Business.OwnerId));
+
+                if (!canRead)
+                {
+                    var callerEmployee = await EmployeeAuthorizationHelper.FindCallerEmployeeAsync(
+                        _employeeRepository,
+                        _currentUser.UserId.Value,
+                        appointment.BusinessId,
+                        cancellationToken);
+
+                    canRead = callerEmployee is not null && callerEmployee.IsActive;
+                }
 
                 if (!canRead)
                     return Result<AppointmentDto>.Failure(Error.Forbidden("Bu randevuyu görüntüleme yetkiniz yok."));
@@ -77,7 +92,8 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentById
                     CreatedAt = appointment.CreatedAt,
 
                     // Navigation property bilgileri
-                    UserFullName = appointment.User?.GetFullName(),
+                    // Misafir randevuda hesap yoktur; ad-soyad randevudan gelir.
+                    UserFullName = appointment.GetCustomerFullName(),
                     UserEmail = appointment.User?.Email,
                     BusinessName = appointment.Business?.Name,
                     ServiceName = appointment.Service?.Name,

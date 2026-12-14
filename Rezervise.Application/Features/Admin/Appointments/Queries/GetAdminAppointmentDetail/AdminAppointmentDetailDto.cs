@@ -7,7 +7,7 @@ namespace Rezervise.Application.Features.Admin.Appointments.Queries.GetAdminAppo
     {
         public Guid Id { get; set; }
         public Guid BusinessId { get; set; }
-        public Guid UserId { get; set; }
+        public Guid? UserId { get; set; }
         public Guid EmployeeId { get; set; }
         public Guid ServiceId { get; set; }
         public DateTime AppointmentDate { get; set; }

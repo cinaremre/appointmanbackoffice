@@ -3,6 +3,12 @@ using FluentValidation;
 
 namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
 {
+    /// <summary>
+    /// Randevu oluşturma isteğinin doğrulaması.
+    /// İki müşteri biçiminden yalnızca biri kullanılabilir:
+    /// kayıtlı kullanıcı (<c>userId</c>) veya misafir (<c>guestFirstName</c> +
+    /// <c>guestLastName</c>). İkisi birlikte gönderilirse alan bazlı 400 döner.
+    /// </summary>
     public class CreateAppointmentCommandValidator : AbstractValidator<CreateAppointmentCommand>
     {
         private readonly IDateTimeService _dateTimeService;
@@ -10,10 +16,6 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         public CreateAppointmentCommandValidator(IDateTimeService dateTimeService)
         {
             _dateTimeService = dateTimeService;
-
-            RuleFor(x => x.UserId)
-                .NotEmpty()
-                .WithMessage("Kullanıcı ID boş olamaz.");
 
             RuleFor(x => x.BusinessId)
                 .NotEmpty()
@@ -46,6 +48,44 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
             RuleFor(x => x.Notes)
                 .MaximumLength(500)
                 .WithMessage("Notlar 500 karakterden uzun olamaz.");
+
+            // Misafir müşteri: kullanıcı kimliği yokken ad ve soyad zorunlu.
+            RuleFor(x => x.GuestFirstName)
+                .Cascade(CascadeMode.Stop)
+                .NotEmpty()
+                .WithMessage("Misafir adı boş olamaz.")
+                .Must(HasValidGuestNameLength)
+                .WithMessage("Misafir adı 2-50 karakter arasında olmalıdır.")
+                .When(x => !HasUserId(x));
+
+            RuleFor(x => x.GuestLastName)
+                .Cascade(CascadeMode.Stop)
+                .NotEmpty()
+                .WithMessage("Misafir soyadı boş olamaz.")
+                .Must(HasValidGuestNameLength)
+                .WithMessage("Misafir soyadı 2-50 karakter arasında olmalıdır.")
+                .When(x => !HasUserId(x));
+
+            // Kullanıcı kimliği varken misafir alanları gönderilemez.
+            RuleFor(x => x.GuestFirstName)
+                .Empty()
+                .When(x => HasUserId(x) && !string.IsNullOrWhiteSpace(x.GuestFirstName))
+                .WithMessage("Kullanıcı ID ile misafir adı birlikte gönderilemez.");
+
+            RuleFor(x => x.GuestLastName)
+                .Empty()
+                .When(x => HasUserId(x) && !string.IsNullOrWhiteSpace(x.GuestLastName))
+                .WithMessage("Kullanıcı ID ile misafir soyadı birlikte gönderilemez.");
+        }
+
+        // Guid.Empty "gönderilmedi" olarak kabul edilir.
+        private static bool HasUserId(CreateAppointmentCommand command)
+            => command.UserId.HasValue && command.UserId.Value != Guid.Empty;
+
+        private static bool HasValidGuestNameLength(string? value)
+        {
+            var trimmed = value?.Trim();
+            return trimmed is { Length: >= 2 and <= 50 };
         }
 
         // İstek tarihi UTC anıdır; mesai saatleri ise işletmenin yerel duvar saatidir.

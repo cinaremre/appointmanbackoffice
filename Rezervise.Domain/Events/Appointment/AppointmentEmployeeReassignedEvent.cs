@@ -11,7 +11,7 @@ namespace Rezervise.Domain.Events.Appointment
 
         public AppointmentEmployeeReassignedEvent(
             Guid appointmentId,
-            Guid userId,
+            Guid? userId,
             Guid businessId,
             Guid serviceId,
             Guid oldEmployeeId,

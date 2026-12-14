@@ -60,10 +60,10 @@ namespace Rezervise.Application.Common.Services
                 GetSummary(domainEvent));
 
             var plan = BuildEmailPlan(domainEvent);
-            if (plan is null)
+            if (plan?.UserId is not Guid userId)
                 return;
 
-            var user = await _users.GetByIdAsync(plan.UserId, cancellationToken);
+            var user = await _users.GetByIdAsync(userId, cancellationToken);
             if (user is null || string.IsNullOrWhiteSpace(user.Email))
                 return;
 
@@ -162,7 +162,7 @@ namespace Rezervise.Application.Common.Services
             };
         }
 
-        private sealed record EmailPlan(Guid UserId, string Subject, string HtmlBody)
+        private sealed record EmailPlan(Guid? UserId, string Subject, string HtmlBody)
         {
             public string? TextBody => null;
         }

@@ -4,14 +4,37 @@ using System.Text.Json.Serialization;
 
 namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
 {
+    /// <summary>
+    /// Randevu oluşturma isteği. Müşteri iki biçimden biriyle tanımlanır:
+    /// kayıtlı kullanıcı kimliği (<see cref="UserId"/>) veya misafir ad-soyad
+    /// (<see cref="GuestFirstName"/> + <see cref="GuestLastName"/>).
+    /// İki biçim birlikte gönderilirse istek alan bazlı 400 ile reddedilir.
+    /// </summary>
     public class CreateAppointmentCommand : IRequest<Result<Guid>>
     {
         // Kim oluşturuyor? (JWT'den alınacak)
         [JsonIgnore]
         public Guid RequesterId { get; set; }
 
-        // Randevu bilgileri
-        public Guid UserId { get; set; }
+        /// <summary>
+        /// Randevu sahibi kayıtlı kullanıcının kimliği. Misafir randevuda
+        /// gönderilmez veya null bırakılır; bu durumda
+        /// <see cref="GuestFirstName"/> ve <see cref="GuestLastName"/> zorunludur.
+        /// </summary>
+        public Guid? UserId { get; set; }
+
+        /// <summary>
+        /// Misafir müşterinin adı. Yalnızca <see cref="UserId"/> gönderilmediğinde
+        /// kullanılır; 2-50 karakter.
+        /// </summary>
+        public string? GuestFirstName { get; set; }
+
+        /// <summary>
+        /// Misafir müşterinin soyadı. Yalnızca <see cref="UserId"/> gönderilmediğinde
+        /// kullanılır; 2-50 karakter.
+        /// </summary>
+        public string? GuestLastName { get; set; }
+
         public Guid BusinessId { get; set; }
         public Guid ServiceId { get; set; }
         public Guid EmployeeId { get; set; }

@@ -7,7 +7,7 @@ namespace Rezervise.Domain.Events.Appointment
 
         public AppointmentCancelledEvent(
             Guid appointmentId,
-            Guid userId,
+            Guid? userId,
             Guid businessId,
             Guid serviceId,
             Guid employeeId,

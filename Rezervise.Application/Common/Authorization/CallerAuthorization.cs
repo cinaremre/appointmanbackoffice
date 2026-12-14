@@ -26,6 +26,13 @@ namespace Rezervise.Application.Common.Authorization
         }
 
         /// <summary>
+        /// Kullanıcı hesabına bağlı olmayan (misafir) randevularda sahiplik
+        /// kontrolü yapılamaz; bu durumda false döner.
+        /// </summary>
+        public static bool CanActAsUser(ICurrentUserService currentUser, Guid? userId)
+            => userId.HasValue && CanActAsUser(currentUser, userId.Value);
+
+        /// <summary>
         /// Caller kimliği doğrulanmış ve verilen işletmenin sahibi veya yönetici mi?
         /// </summary>
         public static bool CanActForBusiness(

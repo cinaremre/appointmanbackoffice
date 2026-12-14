@@ -92,7 +92,7 @@ namespace Rezervise.Application.Features.Owner.Appointments.Commands.CancelMyApp
                     new CancelAppointmentCommand
                     {
                         AppointmentId = request.AppointmentId,
-                        UserId = appointment.UserId,
+                        UserId = appointment.UserId ?? Guid.Empty,
                         Reason = domainReason,
                         CancelledBy = $"Owner:{actorId}"
                     },

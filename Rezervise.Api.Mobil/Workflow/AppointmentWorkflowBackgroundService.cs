@@ -116,7 +116,11 @@ namespace Rezervise.Api.Workflow
             Appointment appointment,
             CancellationToken cancellationToken)
         {
-            var user = await users.GetByIdAsync(appointment.UserId, cancellationToken);
+            // Misafir randevuda kullanıcı hesabı yoktur; hesap tabanlı hatırlatma atlanır.
+            if (appointment.UserId is not Guid userId)
+                return;
+
+            var user = await users.GetByIdAsync(userId, cancellationToken);
             if (user is null || string.IsNullOrWhiteSpace(user.Email))
                 return;
 
