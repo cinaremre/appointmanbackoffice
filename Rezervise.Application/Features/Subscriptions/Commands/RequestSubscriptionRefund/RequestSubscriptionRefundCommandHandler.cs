@@ -76,8 +76,12 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.RequestSubscript
                     cancellationToken);
 
                 var subscription = subscriptions
+                    .Where(s => s.IsActiveAt(now))
                     .OrderByDescending(s => s.StartAt)
-                    .FirstOrDefault();
+                    .FirstOrDefault()
+                    ?? subscriptions
+                        .OrderByDescending(s => s.StartAt)
+                        .FirstOrDefault();
 
                 if (subscription is null)
                     return Result<SubscriptionRefundResultDto>.Failure(SubscriptionErrors.SubscriptionNotFound());

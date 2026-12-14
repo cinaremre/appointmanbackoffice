@@ -9,6 +9,12 @@ namespace Rezervise.Domain.Entities
     /// </summary>
     public class SubscriptionPlan : BaseEntity
     {
+        /// <summary>
+        /// Personel sayısı belirtilmeyen eski çağrılarda kullanılan varsayılan
+        /// paket kapasitesi. Yeni paketlerde bu değer açıkça verilir.
+        /// </summary>
+        public const int DefaultMaxEmployeeCount = 1;
+
         public string Name { get; private set; }
         public decimal Price { get; private set; }
 
@@ -18,21 +24,59 @@ namespace Rezervise.Domain.Entities
         public EnumBillingPeriod BillingPeriod { get; private set; }
         public bool IsActive { get; private set; }
 
+        /// <summary>
+        /// Paketin izin verdiği en fazla aktif personel sayısı. İşletme sahibi
+        /// de personel listesinde olduğundan bu sayıya dahildir.
+        /// </summary>
+        public int MaxEmployeeCount { get; private set; }
+
         private SubscriptionPlan() { } // EF Core
 
         public SubscriptionPlan(string name, decimal price, string currency, EnumBillingPeriod billingPeriod)
-            : this(Guid.NewGuid(), name, price, currency, billingPeriod)
+            : this(Guid.NewGuid(), name, price, currency, billingPeriod, DefaultMaxEmployeeCount)
+        {
+        }
+
+        public SubscriptionPlan(
+            string name,
+            decimal price,
+            string currency,
+            EnumBillingPeriod billingPeriod,
+            int maxEmployeeCount)
+            : this(Guid.NewGuid(), name, price, currency, billingPeriod, maxEmployeeCount)
         {
         }
 
         public SubscriptionPlan(Guid id, string name, decimal price, string currency, EnumBillingPeriod billingPeriod)
+            : this(id, name, price, currency, billingPeriod, DefaultMaxEmployeeCount)
+        {
+        }
+
+        public SubscriptionPlan(
+            Guid id,
+            string name,
+            decimal price,
+            string currency,
+            EnumBillingPeriod billingPeriod,
+            int maxEmployeeCount)
             : base(id)
         {
             SetName(name);
             SetPrice(price);
             SetCurrency(currency);
             BillingPeriod = billingPeriod;
+            SetMaxEmployeeCount(maxEmployeeCount);
             IsActive = true;
+        }
+
+        /// <summary>Paketin personel kapasitesini günceller.</summary>
+        public void SetMaxEmployeeCount(int maxEmployeeCount)
+        {
+            if (maxEmployeeCount < 1)
+                throw new DomainException("Paketteki personel sayısı en az 1 olmalıdır.");
+
+            MaxEmployeeCount = maxEmployeeCount;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void SetName(string name)

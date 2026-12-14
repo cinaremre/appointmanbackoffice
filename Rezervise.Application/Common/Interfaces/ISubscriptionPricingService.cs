@@ -13,6 +13,20 @@ namespace Rezervise.Application.Common.Interfaces
         string Currency);
 
     /// <summary>
+    /// İşletmenin geçerli paketindeki personel limiti ve kullanım özeti.
+    /// </summary>
+    public sealed record EmployeeLimitInfo(
+        Guid SubscriptionId,
+        Guid PlanId,
+        string PlanName,
+        int MaxEmployeeCount,
+        int ActiveEmployeeCount)
+    {
+        /// <summary>Aktif personel sayısı paket kapasitesine ulaştı mı?</summary>
+        public bool IsLimitReached => ActiveEmployeeCount >= MaxEmployeeCount;
+    }
+
+    /// <summary>
     /// Abonelik fiyat, KDV, dönem, trial ve iade kurallarının tek kaynağı.
     /// Handler ve controller'lar hesap yapmaz; bu servisi çağırır.
     /// </summary>
@@ -68,5 +82,14 @@ namespace Rezervise.Application.Common.Interfaces
 
         /// <summary>Sistem ayarından varsayılan trial gün sayısı.</summary>
         Task<int> GetDefaultTrialDaysAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// İşletmenin geçerli aboneliğine göre personel limitini döndürür.
+        /// Abonelik veya plan yoksa null döner.
+        /// </summary>
+        Task<EmployeeLimitInfo?> GetEmployeeLimitAsync(
+            Guid businessId,
+            DateTime atUtc,
+            CancellationToken cancellationToken = default);
     }
 }

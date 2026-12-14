@@ -14,6 +14,13 @@ namespace Rezervise.Application.Common.DTOs
         public string? BusinessName { get; set; }
         public bool IsActive { get; set; }
         public bool IsAvailableForBooking { get; set; }
+
+        /// <summary>
+        /// İşten ayrılma anı (UTC). Doluysa personel yeniden aktifleştirilemez;
+        /// yeniden işe alımda yeni kayıt açılır.
+        /// </summary>
+        public DateTime? DeactivatedAt { get; set; }
+
         public int DisplayOrder { get; set; }
 
         // Yetkilendirme bayrakları (self-servis).

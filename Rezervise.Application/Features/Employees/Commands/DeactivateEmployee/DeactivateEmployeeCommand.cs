@@ -1,9 +1,10 @@
+using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
 using MediatR;
 
 namespace Rezervise.Application.Features.Employees.Commands.DeactivateEmployee
 {
-    public class DeactivateEmployeeCommand : IRequest<Result<Guid>>
+    public class DeactivateEmployeeCommand : IRequest<Result<EmployeeDeactivationResultDto>>
     {
         public Guid EmployeeId { get; set; }
         public Guid BusinessId { get; set; }

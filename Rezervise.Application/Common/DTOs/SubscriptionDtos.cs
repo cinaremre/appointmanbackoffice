@@ -7,6 +7,10 @@ namespace Rezervise.Application.Common.DTOs
     {
         public Guid PlanId { get; init; }
         public string PlanName { get; init; } = string.Empty;
+
+        /// <summary>Paketin izin verdiği en fazla aktif personel sayısı.</summary>
+        public int MaxEmployeeCount { get; init; }
+
         public EnumBillingPeriod BillingPeriod { get; init; }
         public Guid PriceId { get; init; }
         public decimal NetAmount { get; init; }
@@ -128,5 +132,53 @@ namespace Rezervise.Application.Common.DTOs
         public Guid RefundPaymentId { get; init; }
         public decimal RefundAmount { get; init; }
         public string Currency { get; init; } = string.Empty;
+    }
+
+    /// <summary>Paket yükseltme/alt pakete geçiş sonucu.</summary>
+    public class PlanChangeResultDto
+    {
+        /// <summary>"Upgrade" veya "Downgrade".</summary>
+        public string ChangeType { get; init; } = string.Empty;
+
+        /// <summary>Değişikliğin yürürlüğe girdiği an (UTC).</summary>
+        public DateTime? EffectiveAt { get; init; }
+
+        /// <summary>Alt pakete geçiş ay sonuna ertelendiyse true.</summary>
+        public bool IsScheduled { get; init; }
+
+        /// <summary>Yıllık geçişte içeride kalan süreden düşülen tutar.</summary>
+        public decimal CreditApplied { get; init; }
+
+        /// <summary>Masterpass ile tahsil edilen tutar.</summary>
+        public decimal ChargeAmount { get; init; }
+
+        public string Currency { get; init; } = string.Empty;
+        public SubscriptionSummaryDto Subscription { get; init; } = new();
+        public SubscriptionPaymentDto? Payment { get; init; }
+    }
+
+    /// <summary>Paket önerisi (üst/alt paket bilgisi).</summary>
+    public class SubscriptionPlanSuggestionDto
+    {
+        public Guid PlanId { get; init; }
+        public string PlanName { get; init; } = string.Empty;
+        public int MaxEmployeeCount { get; init; }
+        public decimal? MonthlyGrossAmount { get; init; }
+        public decimal? YearlyGrossAmount { get; init; }
+        public string Currency { get; init; } = string.Empty;
+    }
+
+    /// <summary>Personel pasifleştirme sonucu ve alt paket önerisi.</summary>
+    public class EmployeeDeactivationResultDto
+    {
+        public Guid EmployeeId { get; init; }
+        public int ActiveEmployeeCount { get; init; }
+        public int? PlanMaxEmployeeCount { get; init; }
+
+        /// <summary>Personel sayısı paket kapasitesinin altına düştüyse true.</summary>
+        public bool DowngradeSuggested { get; init; }
+
+        public string? Message { get; init; }
+        public SubscriptionPlanSuggestionDto? SuggestedPlan { get; init; }
     }
 }

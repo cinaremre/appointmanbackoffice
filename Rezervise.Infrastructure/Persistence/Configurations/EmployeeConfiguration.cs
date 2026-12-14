@@ -66,6 +66,13 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired()
                 .HasDefaultValue(0);
 
+            builder.Property(x => x.DeactivatedAt)
+                .IsRequired(false);
+
+            builder.Property(x => x.DeactivationReason)
+                .IsRequired(false)
+                .HasMaxLength(500);
+
             // Yetkilendirme bayrakları: varsayılan olarak self-servis kapalıdır.
             builder.Property(x => x.CanListEmployees)
                 .IsRequired()

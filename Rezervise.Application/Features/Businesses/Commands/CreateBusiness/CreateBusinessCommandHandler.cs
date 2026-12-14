@@ -2,6 +2,7 @@ using Rezervise.Application.Common.Authorization;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
+using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
 using Rezervise.Domain.Interfaces;
 using MediatR;
@@ -15,19 +16,31 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
         private readonly IRepository<BusinessCategory> _businessCategoryRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
+        private readonly IRepository<SubscriptionPlan>? _planRepository;
+        private readonly IRepository<BusinessSubscription>? _subscriptionRepository;
+        private readonly ISubscriptionPricingService? _pricing;
+        private readonly IDateTimeService? _dateTime;
 
         public CreateBusinessCommandHandler(
             IRepository<Business> businessRepository,
             IRepository<User> userRepository,
             IRepository<BusinessCategory> businessCategoryRepository,
             IUnitOfWork unitOfWork,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IRepository<SubscriptionPlan>? planRepository = null,
+            IRepository<BusinessSubscription>? subscriptionRepository = null,
+            ISubscriptionPricingService? pricing = null,
+            IDateTimeService? dateTime = null)
         {
             _businessRepository = businessRepository;
             _userRepository = userRepository;
             _businessCategoryRepository = businessCategoryRepository;
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
+            _planRepository = planRepository;
+            _subscriptionRepository = subscriptionRepository;
+            _pricing = pricing;
+            _dateTime = dateTime;
         }
 
         public async Task<Result<Guid>> Handle(CreateBusinessCommand request, CancellationToken cancellationToken)
@@ -149,7 +162,44 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
                     ownerEmployee.MakeUnavailableForBooking();
                 }
 
-                // 8. Kaydet
+                // 8. İşletme oluşturulurken paket seçildiyse deneme aboneliği
+                //    başlat. Personel limiti bu paketten uygulanır.
+                if (request.PlanId.HasValue)
+                {
+                    if (_planRepository is null
+                        || _subscriptionRepository is null
+                        || _pricing is null)
+                    {
+                        return Result<Guid>.Failure(
+                            Error.Internal("Abonelik altyapısı yapılandırılmadı."));
+                    }
+
+                    var plan = await _planRepository.GetByIdAsync(request.PlanId.Value, cancellationToken);
+
+                    if (plan is null || plan.IsDeleted)
+                        return Result<Guid>.Failure(
+                            Error.NotFound("Paket", request.PlanId.Value.ToString()));
+
+                    if (!plan.IsActive)
+                        return Result<Guid>.Failure(Error.BusinessRule("Seçilen paket aktif değil."));
+
+                    var now = _dateTime?.UtcNow ?? DateTime.UtcNow;
+                    var trialDays = await _pricing.GetDefaultTrialDaysAsync(cancellationToken);
+                    var trialEndsAt = now.AddDays(trialDays);
+
+                    var subscription = new BusinessSubscription(
+                        business.Id,
+                        plan.Id,
+                        now,
+                        trialEndsAt,
+                        EnumBillingPeriod.Monthly);
+
+                    subscription.StartTrial(trialEndsAt, now);
+
+                    await _subscriptionRepository.AddAsync(subscription, cancellationToken);
+                }
+
+                // 9. Kaydet
                 await _businessRepository.AddAsync(business, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

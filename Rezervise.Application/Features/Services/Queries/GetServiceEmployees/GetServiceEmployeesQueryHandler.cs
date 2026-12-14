@@ -81,6 +81,7 @@ namespace Rezervise.Application.Features.Services.Queries.GetServiceEmployees
                         BusinessName = e.Business?.Name,
                         IsActive = e.IsActive,
                         IsAvailableForBooking = e.IsAvailableForBooking,
+                        DeactivatedAt = e.DeactivatedAt,
                         DisplayOrder = e.DisplayOrder,
                         CanListEmployees = e.CanListEmployees,
                         CanManageOwnWorkingHours = e.CanManageOwnWorkingHours,

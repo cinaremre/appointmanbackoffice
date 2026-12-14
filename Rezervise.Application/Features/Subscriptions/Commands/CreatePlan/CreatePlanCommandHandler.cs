@@ -65,29 +65,62 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.CreatePlan
                 }
 
                 // 3. Plan oluştur.
+                var maxEmployeeCount = request.MaxEmployeeCount > 0
+                    ? request.MaxEmployeeCount
+                    : SubscriptionPlan.DefaultMaxEmployeeCount;
+
+                var monthlyNet = request.MonthlyNetAmount
+                    ?? (request.BillingPeriod == Domain.Enums.EnumBillingPeriod.Monthly ? request.Price : 0m);
+                var yearlyNet = request.YearlyNetAmount
+                    ?? (request.BillingPeriod == Domain.Enums.EnumBillingPeriod.Yearly ? request.Price : 0m);
+
+                if (monthlyNet <= 0 && yearlyNet <= 0)
+                {
+                    return Result<Guid>.Failure(Error.Validation(
+                        "Aylık veya yıllık paket fiyatı sıfırdan büyük olmalıdır."));
+                }
+
                 var plan = new SubscriptionPlan(
                     request.Name,
-                    request.Price,
+                    monthlyNet > 0 ? monthlyNet : yearlyNet,
                     request.Currency,
-                    request.BillingPeriod);
+                    request.BillingPeriod,
+                    maxEmployeeCount);
 
                 await _planRepository.AddAsync(plan, cancellationToken);
 
-                // 3b. İlk fiyat satırı: plan fiyatı KDV hariç kabul edilir;
-                // KDV dahil tutar tek kuraldan (Money) hesaplanır. Admin
-                // sonraki fiyatları fiyat uçlarından yönetir.
-                var breakdown = _pricing.CalculateFromNet(plan.Price, Domain.Common.Money.DefaultVatRate, plan.Currency);
+                // 3b. Aylık ve yıllık fiyat satırları; KDV dahil tutar tek
+                // kuraldan (Money) hesaplanır.
+                var vatRate = request.VatRate;
+                var now = _dateTime.UtcNow;
 
-                var price = new SubscriptionPlanPrice(
-                    plan.Id,
-                    plan.BillingPeriod,
-                    breakdown.NetAmount,
-                    breakdown.VatRate,
-                    _dateTime.UtcNow,
-                    validTo: null,
-                    currency: breakdown.Currency);
+                if (monthlyNet > 0)
+                {
+                    var monthly = _pricing.CalculateFromNet(monthlyNet, vatRate, plan.Currency);
 
-                await _priceRepository.AddAsync(price, cancellationToken);
+                    await _priceRepository.AddAsync(new SubscriptionPlanPrice(
+                        plan.Id,
+                        Domain.Enums.EnumBillingPeriod.Monthly,
+                        monthly.NetAmount,
+                        monthly.VatRate,
+                        now,
+                        validTo: null,
+                        currency: monthly.Currency), cancellationToken);
+                }
+
+                if (yearlyNet > 0)
+                {
+                    var yearly = _pricing.CalculateFromNet(yearlyNet, vatRate, plan.Currency);
+
+                    await _priceRepository.AddAsync(new SubscriptionPlanPrice(
+                        plan.Id,
+                        Domain.Enums.EnumBillingPeriod.Yearly,
+                        yearly.NetAmount,
+                        yearly.VatRate,
+                        now,
+                        validTo: null,
+                        currency: yearly.Currency), cancellationToken);
+                }
 
                 // 4. Plan özellikleri oluştur.
                 foreach (var feature in request.Features)
@@ -108,7 +141,9 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.CreatePlan
                     "Subscription.PlanCreated",
                     Guid.NewGuid(),
                     plan.Id,
-                    $"Name={plan.Name}; Price={plan.Price} {plan.Currency}; Features={request.Features.Count}");
+                    $"Name={plan.Name}; MaxEmployees={plan.MaxEmployeeCount}; "
+                        + $"MonthlyNet={monthlyNet}; YearlyNet={yearlyNet}; "
+                        + $"Vat={vatRate}; Currency={plan.Currency}; Features={request.Features.Count}");
 
                 return Result<Guid>.Success(plan.Id);
             }

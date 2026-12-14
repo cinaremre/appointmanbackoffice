@@ -70,8 +70,12 @@ namespace Rezervise.Application.Features.Owner.Subscriptions.Commands.CreateAuto
                         cancellationToken);
 
                     subscriptionId = subscriptions
+                        .Where(s => s.IsActiveAt(DateTime.UtcNow))
                         .OrderByDescending(s => s.StartAt)
-                        .FirstOrDefault()?.Id;
+                        .FirstOrDefault()?.Id
+                        ?? subscriptions
+                            .OrderByDescending(s => s.StartAt)
+                            .FirstOrDefault()?.Id;
                 }
 
                 var existing = await _mandateRepository.FindAsync(

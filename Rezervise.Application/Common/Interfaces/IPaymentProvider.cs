@@ -48,16 +48,18 @@ namespace Rezervise.Application.Common.Interfaces
     }
 
     /// <summary>
-    /// Ödeme sağlayıcısı soyutlaması. Somut uygulama Masterpass'tir;
-    /// merchant bilgileri yoksa <see cref="IsConfigured"/> false döner ve
-    /// çağrılar <see cref="PaymentProviderErrors.NotConfigured"/> ile sonuçlanır.
+    /// Ödeme sağlayıcısı soyutlaması. Somut uygulama Masterpass'tir.
+    /// Merchant bilgileri yoksa üretim ortamlarında <see cref="IsConfigured"/>
+    /// false döner ve çağrılar <see cref="PaymentProviderErrors.NotConfigured"/>
+    /// ile sonuçlanır. Geliştirme/test ortamlarında bilgiler gelene kadar
+    /// ödeme ve iade işlemleri başarılı kabul edilir (simülasyon).
     /// </summary>
     public interface IPaymentProvider
     {
         /// <summary>Sağlayıcı adı (kayıtlarda kullanılır).</summary>
         string Name { get; }
 
-        /// <summary>Merchant/API bilgileri tam mı?</summary>
+        /// <summary>Ödeme işlemi yapılabilir mi? (gerçek merchant bilgileri veya ortam simülasyonu)</summary>
         bool IsConfigured { get; }
 
         Task<PaymentProviderResult> ChargeAsync(

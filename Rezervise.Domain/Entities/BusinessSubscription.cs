@@ -223,6 +223,27 @@ namespace Rezervise.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
+        /// <summary>
+        /// Yıllık paket değişiminde eski aboneliği kalan süreyle birlikte
+        /// hemen kapatır. <see cref="Cancel"/> gelecek tarih ister; bu metot
+        /// paket değişiminin anında yürürlüğe girdiği durum içindir.
+        /// Daha önce ileri tarihli iptal edilmiş kayıtta yürürlük tarihi
+        /// öne çekilir.
+        /// </summary>
+        public void TerminateForPlanChange(DateTime at)
+        {
+            at = DateTime.SpecifyKind(at, DateTimeKind.Utc);
+
+            if (Status == EnumSubscriptionStatus.Expired)
+                return;
+
+            Status = EnumSubscriptionStatus.Cancelled;
+            CancelledAt ??= at;
+            CancelEffectiveAt = at;
+            AutoRenew = false;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         public void Suspend(DateTime at)
         {
             if (Status == EnumSubscriptionStatus.Suspended)

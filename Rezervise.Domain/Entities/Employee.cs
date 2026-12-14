@@ -31,6 +31,15 @@ namespace Rezervise.Domain.Entities
         public bool IsAvailableForBooking { get; private set; }
         public int DisplayOrder { get; private set; }
 
+        /// <summary>
+        /// İşten ayrılma anı (UTC). Doluysa kayıt yeniden aktifleştirilemez;
+        /// yeniden işe alımda yeni personel kaydı oluşturulur.
+        /// </summary>
+        public DateTime? DeactivatedAt { get; private set; }
+
+        /// <summary>İşten ayrılma gerekçesi (opsiyonel).</summary>
+        public string? DeactivationReason { get; private set; }
+
         // ===== YETKİLENDİRME =====
         // İşletme yöneticisi tarafından çalışan bazında verilen/iptal edilen
         // self-servis yetkileri. Varsayılan olarak tümü kapalıdır; yönetici
@@ -124,6 +133,8 @@ namespace Rezervise.Domain.Entities
             IsActive = true;
             IsAvailableForBooking = true;
             DisplayOrder = 0;
+            DeactivatedAt = null;
+            DeactivationReason = null;
 
             CanListEmployees = false;
             CanManageOwnWorkingHours = false;
@@ -214,6 +225,10 @@ namespace Rezervise.Domain.Entities
 
         public void Activate()
         {
+            if (DeactivatedAt.HasValue)
+                throw new DomainException(
+                    "İşten ayrılan personel yeniden aktifleştirilemez. Yeni personel kaydı oluşturun.");
+
             if (IsActive)
                 return;
 
@@ -230,6 +245,8 @@ namespace Rezervise.Domain.Entities
 
             IsActive = false;
             IsAvailableForBooking = false;
+            DeactivatedAt = DateTime.UtcNow;
+            DeactivationReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
             UpdatedAt = DateTime.UtcNow;
 
             AddDomainEvent(new EmployeeDeactivatedEvent(Id, BusinessId, GetFullName(), reason));

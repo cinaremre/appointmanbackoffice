@@ -27,6 +27,19 @@ namespace Rezervise.Application.Features.Subscriptions.Common
         public static Error SubscriptionNotFound()
             => new("SUBSCRIPTION_NOT_FOUND", "Abonelik bulunamadı.");
 
+        /// <summary>Hedef paket için geçerli fiyat satırı yok.</summary>
+        public static Error PlanPriceNotFound()
+            => new(
+                "PLAN_PRICE_NOT_FOUND",
+                "Seçilen paket ve dönem için geçerli bir fiyat tanımlı değil.");
+
+        /// <summary>Alt paket, mevcut aktif personel sayısını karşılamıyor.</summary>
+        public static Error PlanEmployeeLimitExceeded(int activeEmployeeCount, int targetMaxEmployeeCount)
+            => new(
+                "PLAN_EMPLOYEE_LIMIT_EXCEEDED",
+                $"Aktif personel sayınız ({activeEmployeeCount}) seçilen paketin kapasitesini "
+                    + $"({targetMaxEmployeeCount}) aşıyor. Önce personel sayısını azaltın.");
+
         public static Error TrialExtensionRequiresReason()
             => new("TRIAL_EXTENSION_REQUIRES_REASON", "Trial uzatma gerekçesi zorunludur.");
 

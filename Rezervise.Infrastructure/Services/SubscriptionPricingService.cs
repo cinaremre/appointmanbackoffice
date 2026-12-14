@@ -25,13 +25,22 @@ namespace Rezervise.Infrastructure.Services
 
         private readonly IRepository<SubscriptionPlanPrice> _priceRepository;
         private readonly IRepository<SystemSetting> _settingRepository;
+        private readonly IRepository<BusinessSubscription>? _subscriptionRepository;
+        private readonly IRepository<SubscriptionPlan>? _planRepository;
+        private readonly IRepository<Employee>? _employeeRepository;
 
         public SubscriptionPricingService(
             IRepository<SubscriptionPlanPrice> priceRepository,
-            IRepository<SystemSetting> settingRepository)
+            IRepository<SystemSetting> settingRepository,
+            IRepository<BusinessSubscription>? subscriptionRepository = null,
+            IRepository<SubscriptionPlan>? planRepository = null,
+            IRepository<Employee>? employeeRepository = null)
         {
             _priceRepository = priceRepository;
             _settingRepository = settingRepository;
+            _subscriptionRepository = subscriptionRepository;
+            _planRepository = planRepository;
+            _employeeRepository = employeeRepository;
         }
 
         public PriceBreakdown CalculateFromNet(
@@ -198,6 +207,49 @@ namespace Rezervise.Infrastructure.Services
                 return days;
 
             return FallbackTrialDays;
+        }
+
+        public async Task<EmployeeLimitInfo?> GetEmployeeLimitAsync(
+            Guid businessId,
+            DateTime atUtc,
+            CancellationToken cancellationToken = default)
+        {
+            if (_subscriptionRepository is null
+                || _planRepository is null
+                || _employeeRepository is null)
+            {
+                return null;
+            }
+
+            atUtc = DateTime.SpecifyKind(atUtc, DateTimeKind.Utc);
+
+            var subscriptions = await _subscriptionRepository.FindAsync(
+                s => s.BusinessId == businessId && !s.IsDeleted,
+                cancellationToken);
+
+            var current = subscriptions
+                .Where(s => s.IsActiveAt(atUtc))
+                .OrderByDescending(s => s.StartAt)
+                .FirstOrDefault();
+
+            if (current is null)
+                return null;
+
+            var plan = await _planRepository.GetByIdAsync(current.PlanId, cancellationToken);
+
+            if (plan is null || plan.IsDeleted)
+                return null;
+
+            var employees = await _employeeRepository.FindAsync(
+                e => e.BusinessId == businessId && e.IsActive && !e.IsDeleted,
+                cancellationToken);
+
+            return new EmployeeLimitInfo(
+                current.Id,
+                plan.Id,
+                plan.Name,
+                plan.MaxEmployeeCount,
+                employees.Count);
         }
 
         private static void ValidateVatRate(decimal vatRate)

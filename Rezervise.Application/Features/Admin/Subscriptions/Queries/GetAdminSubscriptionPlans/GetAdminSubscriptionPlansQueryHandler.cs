@@ -57,6 +57,7 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminSub
                         Price = plan.Price,
                         Currency = plan.Currency,
                         BillingPeriod = plan.BillingPeriod,
+                        MaxEmployeeCount = plan.MaxEmployeeCount,
                         IsActive = plan.IsActive,
                         Features = planFeatures
                             .Where(pf => pf.PlanId == plan.Id)

@@ -2,6 +2,7 @@ using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Subscriptions.Commands.AssignSubscription;
 using Rezervise.Application.Features.Subscriptions.Commands.CancelMySubscription;
+using Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscriptionPlan;
 using Rezervise.Application.Features.Subscriptions.Commands.CreatePlan;
 using Rezervise.Application.Features.Subscriptions.Commands.GrantFeatureOverride;
 using Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscription;
@@ -116,6 +117,21 @@ namespace Rezervise.Api.Controllers
             return result.IsSuccess ? Ok(result) : ErrorResult(result);
         }
 
+        /// <summary>
+        /// İşletmenin paketini üst veya alt pakete değiştirir. Üst pakette
+        /// fark Masterpass ile tahsil edilir; aylık alt paket dönem sonuna
+        /// planlanır, yıllık alt pakette kalan süre kredisi düşülür.
+        /// </summary>
+        [HttpPost("me/change-plan")]
+        public async Task<IActionResult> ChangePlan(
+            [FromBody] ChangeSubscriptionPlanCommand command,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(command, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
         // ===== Mobil: platform yöneticisi (mevcut akışlar) =====
 
         /// <summary>
@@ -179,7 +195,9 @@ namespace Rezervise.Api.Controllers
         {
             var status = result.Error!.Code switch
             {
-                "PROVIDER_NOT_CONFIGURED" or "PRICE_PERIOD_OVERLAP" or "CONFLICT" => StatusCodes.Status409Conflict,
+                "PROVIDER_NOT_CONFIGURED" or "PRICE_PERIOD_OVERLAP" or "CONFLICT"
+                    or "EMPLOYEE_LIMIT_EXCEEDED" or "EMPLOYEE_REACTIVATION_NOT_ALLOWED"
+                    or "PLAN_EMPLOYEE_LIMIT_EXCEEDED" => StatusCodes.Status409Conflict,
                 "SUBSCRIPTION_NOT_FOUND" or "NOT_FOUND" => StatusCodes.Status404NotFound,
                 "FORBIDDEN" => StatusCodes.Status403Forbidden,
                 "UNAUTHORIZED" => StatusCodes.Status401Unauthorized,

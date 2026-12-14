@@ -20,6 +20,10 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminSub
         public decimal Price { get; set; }
         public string Currency { get; set; } = string.Empty;
         public Domain.Enums.EnumBillingPeriod BillingPeriod { get; set; }
+
+        /// <summary>Paketin izin verdiği en fazla aktif personel sayısı.</summary>
+        public int MaxEmployeeCount { get; set; }
+
         public bool IsActive { get; set; }
 
         /// <summary>Plana dahil özellikler; kod bazında eşleşmiş halde.</summary>

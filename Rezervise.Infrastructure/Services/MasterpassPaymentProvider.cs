@@ -3,14 +3,18 @@ using System.Text;
 using System.Text.Json;
 using Rezervise.Application.Common.Interfaces;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Rezervise.Infrastructure.Services
 {
     /// <summary>
     /// Masterpass ödeme sağlayıcısı. Merchant bilgileri (MERCHANT_ID,
-    /// API_KEY, SECRET, BASE_URL) tanımlanana kadar <see cref="IsConfigured"/>
-    /// false döner ve tüm çağrılar <c>PROVIDER_NOT_CONFIGURED</c> ile
-    /// sonuçlanır; hiçbir akış istisna atıp sistemi düşürmez.
+    /// API_KEY, SECRET, BASE_URL) tanımlanana kadar gerçek çağrı yapılmaz.
+    /// Geliştirme/test ortamlarında merchant bilgileri gelene kadar ödeme ve
+    /// iade işlemleri başarılı kabul edilir (simülasyon); diğer ortamlarda
+    /// <c>PROVIDER_NOT_CONFIGURED</c> döner. Hiçbir akış istisna atıp sistemi
+    /// düşürmez.
     /// </summary>
     public class MasterpassPaymentProvider : IPaymentProvider
     {
@@ -22,25 +26,53 @@ namespace Rezervise.Infrastructure.Services
         private const string SecretKey = "SECRET";
         private const string BaseUrlKey = "BASE_URL";
 
+        /// <summary>Ödeme simülasyonunun açık olduğu test ortamı adı.</summary>
+        private const string TestEnvironmentName = "Test";
+
         private static readonly HttpClient HttpClient = new()
         {
             Timeout = TimeSpan.FromSeconds(30)
         };
 
         private readonly IConfiguration _configuration;
+        private readonly IHostEnvironment _environment;
+        private readonly ILogger<MasterpassPaymentProvider> _logger;
 
-        public MasterpassPaymentProvider(IConfiguration configuration)
+        public MasterpassPaymentProvider(
+            IConfiguration configuration,
+            IHostEnvironment environment,
+            ILogger<MasterpassPaymentProvider> logger)
         {
             _configuration = configuration;
+            _environment = environment;
+            _logger = logger;
         }
 
         public string Name => ProviderName;
 
-        public bool IsConfigured
+        /// <summary>
+        /// Merchant bilgileri tam mı? Geliştirme/test ortamında bilgiler eksikse
+        /// ödeme simüle edildiğinden işlem yapılabilir kabul edilir.
+        /// </summary>
+        public bool IsConfigured => HasCredentials || ShouldSimulate;
+
+        private bool HasCredentials
             => !string.IsNullOrWhiteSpace(MerchantId)
                && !string.IsNullOrWhiteSpace(ApiKey)
                && !string.IsNullOrWhiteSpace(Secret)
                && !string.IsNullOrWhiteSpace(BaseUrl);
+
+        /// <summary>
+        /// Development/Test ortamında merchant bilgileri yoksa işlem simüle
+        /// edilir. Production/Staging ve bilinmeyen ortamlarda simülasyon kapalıdır.
+        /// </summary>
+        private bool ShouldSimulate
+            => !HasCredentials
+               && (_environment.IsDevelopment()
+                   || string.Equals(
+                       _environment.EnvironmentName,
+                       TestEnvironmentName,
+                       StringComparison.OrdinalIgnoreCase));
 
         private string? MerchantId => ReadSetting(MerchantIdKey, "Payment:Masterpass:MerchantId");
         private string? ApiKey => ReadSetting(ApiKeyKey, "Payment:Masterpass:ApiKey");
@@ -51,7 +83,10 @@ namespace Rezervise.Infrastructure.Services
             PaymentChargeRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (!IsConfigured)
+            if (ShouldSimulate)
+                return Simulate("tahsilat", request.OrderReference, request.Amount, request.Currency);
+
+            if (!HasCredentials)
                 return PaymentProviderResult.NotConfigured();
 
             var payload = new
@@ -77,7 +112,10 @@ namespace Rezervise.Infrastructure.Services
             PaymentRefundRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (!IsConfigured)
+            if (ShouldSimulate)
+                return Simulate("iade", request.OrderReference, request.Amount, request.Currency);
+
+            if (!HasCredentials)
                 return PaymentProviderResult.NotConfigured();
 
             var payload = new
@@ -164,6 +202,32 @@ namespace Rezervise.Infrastructure.Services
             return string.IsNullOrWhiteSpace(environmentValue)
                 ? _configuration[configurationKey]
                 : environmentValue;
+        }
+
+        /// <summary>
+        /// Merchant bilgileri gelene kadar geliştirme/test ortamında işlemi
+        /// başarılı sayar. Dönen işlem kimliği <c>SIM-</c> ile başlar; böylece
+        /// simüle edilmiş kayıtlar gerçek tahsilatlardan ayırt edilebilir.
+        /// </summary>
+        private PaymentProviderResult Simulate(
+            string operation,
+            string orderReference,
+            decimal amount,
+            string currency)
+        {
+            var transactionId = $"SIM-{Guid.NewGuid():N}";
+
+            _logger.LogWarning(
+                "Masterpass yapılandırılmadı; '{Environment}' ortamında {Operation} simüle edilerek başarılı sayıldı. " +
+                "Tutar: {Amount} {Currency}, Referans: {OrderReference}, İşlem: {TransactionId}",
+                _environment.EnvironmentName,
+                operation,
+                amount,
+                currency,
+                orderReference,
+                transactionId);
+
+            return PaymentProviderResult.Success(transactionId, "SIMULATION");
         }
 
         private sealed class ProviderResponse

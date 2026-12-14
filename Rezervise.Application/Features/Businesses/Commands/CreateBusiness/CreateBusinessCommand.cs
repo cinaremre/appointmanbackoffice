@@ -25,6 +25,13 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
         public Guid? CategoryId { get; set; }
 
         /// <summary>
+        /// İşletme oluşturulurken seçilen abonelik paketi. Verilirse paket
+        /// için deneme aboneliği başlatılır ve personel limiti bu paketten
+        /// uygulanır.
+        /// </summary>
+        public Guid? PlanId { get; set; }
+
+        /// <summary>
         /// İşletme oluşturma sırasında tanımlanan genel çalışma saatleri (opsiyonel).
         /// </summary>
         public List<WorkingHourInput>? WorkingHours { get; set; }

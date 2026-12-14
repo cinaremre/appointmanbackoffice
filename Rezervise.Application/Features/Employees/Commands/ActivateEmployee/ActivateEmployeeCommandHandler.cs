@@ -49,10 +49,22 @@ namespace Rezervise.Application.Features.Employees.Commands.ActivateEmployee
                 if (employee.BusinessId != request.BusinessId)
                     return Result<Guid>.Failure(Error.BusinessRule("Çalışan bu işletmeye ait değil."));
 
-                // 5. Aktif et
+                // 5. İşten ayrılan personel yeniden aktifleştirilemez. Yeniden
+                //    işe alımda yeni personel kaydı oluşturulmalıdır.
+                if (employee.DeactivatedAt.HasValue)
+                {
+                    return Result<Guid>.Failure(new Error(
+                        "EMPLOYEE_REACTIVATION_NOT_ALLOWED",
+                        "İşten ayrılan personel yeniden aktifleştirilemez. Yeni personel kaydı oluşturun.")
+                    {
+                        Key = "EMPLOYEE_REACTIVATION_NOT_ALLOWED"
+                    });
+                }
+
+                // 6. Aktif et
                 employee.Activate();
 
-                // 6. Kaydet
+                // 7. Kaydet
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return Result<Guid>.Success(employee.Id);

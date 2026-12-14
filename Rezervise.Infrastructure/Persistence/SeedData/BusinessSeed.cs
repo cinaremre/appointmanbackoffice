@@ -17,6 +17,12 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
         public static readonly Guid Biz6Id = Guid.Parse("b1000006-0000-0000-0000-000000000006");
         public static readonly Guid Biz7Id = Guid.Parse("b1000007-0000-0000-0000-000000000007");
 
+        /// <summary>Seed ile yüklenen işletmelerin sabit kimlikleri.</summary>
+        public static readonly IReadOnlyList<Guid> SeedBusinessIds = new[]
+        {
+            Biz1Id, Biz2Id, Biz3Id, Biz4Id, Biz5Id, Biz6Id, Biz7Id
+        };
+
         public static async Task SeedAsync(AppDbContext context, ILogger logger)
         {
             if (await context.Businesses.AnyAsync())

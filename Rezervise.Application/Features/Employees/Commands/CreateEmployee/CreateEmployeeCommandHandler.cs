@@ -18,19 +18,25 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
         private readonly IRepository<User> _userRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
+        private readonly ISubscriptionPricingService? _pricing;
+        private readonly IDateTimeService? _dateTime;
 
         public CreateEmployeeCommandHandler(
             IRepository<Employee> employeeRepository,
             IRepository<Business> businessRepository,
             IRepository<User> userRepository,
             IUnitOfWork unitOfWork,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            ISubscriptionPricingService? pricing = null,
+            IDateTimeService? dateTime = null)
         {
             _employeeRepository = employeeRepository;
             _businessRepository = businessRepository;
             _userRepository = userRepository;
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
+            _pricing = pricing;
+            _dateTime = dateTime;
         }
 
         public async Task<Result<Guid>> Handle(CreateEmployeeCommand request, CancellationToken cancellationToken)
@@ -51,21 +57,45 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
                 if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
                     return Result<Guid>.Failure(Error.Unauthorized("Bu işletmeye çalışan ekleme yetkiniz yok."));
 
-                // 3. Aynı isimde çalışan var mi?
+                // 3. Personel limiti: pakette tanımlı aktif personel sayısına
+                //    ulaşıldıysa yeni kayıt açılamaz. Sahip de sayıya dahildir.
+                if (_pricing is not null)
+                {
+                    var now = _dateTime?.UtcNow ?? DateTime.UtcNow;
+                    var limit = await _pricing.GetEmployeeLimitAsync(
+                        request.BusinessId, now, cancellationToken);
+
+                    if (limit is not null && limit.IsLimitReached)
+                    {
+                        return Result<Guid>.Failure(new Error(
+                            "EMPLOYEE_LIMIT_EXCEEDED",
+                            $"Personel limiti doldu ({limit.ActiveEmployeeCount}/{limit.MaxEmployeeCount}). "
+                                + "Yeni personel eklemek için üst pakete geçin.",
+                            $"PlanId={limit.PlanId}; Plan={limit.PlanName}; "
+                                + $"Max={limit.MaxEmployeeCount}; Active={limit.ActiveEmployeeCount}")
+                        {
+                            Key = "EMPLOYEE_LIMIT_EXCEEDED"
+                        });
+                    }
+                }
+
+                // 4. Aynı isimde aktif çalışan var mi? Ayrılmış personel yeni
+                //    kayıt açmayı engellemez; yeniden işe alım yeni kayıttır.
                 var existingEmployees = await _employeeRepository.FindAsync(
                     e => e.BusinessId == request.BusinessId &&
                          e.FirstName == request.FirstName &&
                          e.LastName == request.LastName &&
+                         e.IsActive &&
                          !e.IsDeleted,
                     cancellationToken);
 
                 if (existingEmployees.Any())
                     return Result<Guid>.Failure(Error.Conflict("Bu isimde bir çalışan zaten mevcut."));
 
-                // 4. Telefon numarası oluştur
+                // 5. Telefon numarası oluştur
                 var phoneNumber = new PhoneNumber(request.PhoneNumber);
 
-                // 5. Çalışan oluştur
+                // 6. Çalışan oluştur
                 var employee = new Employee(
                     request.FirstName,
                     request.LastName,
@@ -86,7 +116,7 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
 
                 employee.SetDisplayOrder(request.DisplayOrder);
 
-                // 6. İsteğe bağlı kullanıcı hesabı ("Hesap Oluştur").
+                // 7. İsteğe bağlı kullanıcı hesabı ("Hesap Oluştur").
                 if (request.CreateAccount)
                 {
                     var accountResult = await EmployeeAccountHelper.CreateAccountAsync(
@@ -112,7 +142,7 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
                     employee.LinkToUser(accountResult.Value!);
                 }
 
-                // 7. Çalışma saatleri: verilen veri yoksa işletme saatleri kopyalanır.
+                // 8. Çalışma saatleri: verilen veri yoksa işletme saatleri kopyalanır.
                 var workingHourInputs = request.WorkingHours;
                 var useProvidedHours = workingHourInputs is { Count: > 0 };
 
@@ -127,7 +157,7 @@ namespace Rezervise.Application.Features.Employees.Commands.CreateEmployee
                         AddEmployeeWorkingHour(employee, businessHour.DayOfWeek, businessHour.StartTime, businessHour.EndTime, businessHour.IsClosed, null, null);
                 }
 
-                // 8. Kaydet
+                // 9. Kaydet
                 await _employeeRepository.AddAsync(employee, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 

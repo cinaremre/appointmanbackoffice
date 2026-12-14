@@ -2,6 +2,7 @@ using Rezervise.Application.Common.Authorization;
 using Rezervise.Application.Features.Admin.Subscriptions.Commands.AssignSubscriptionByAdmin;
 using Rezervise.Application.Features.Admin.Subscriptions.Commands.CreateSubscriptionPlanByAdmin;
 using Rezervise.Application.Features.Admin.Subscriptions.Commands.GrantFeatureOverrideByAdmin;
+using Rezervise.Application.Features.Admin.Subscriptions.Commands.UpdateSubscriptionPlanByAdmin;
 using Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminFeatureDefinitions;
 using Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminSubscriptionPlans;
 using Rezervise.Application.Features.Admin.Subscriptions.Queries.GetBusinessFeatureOverrides;
@@ -61,6 +62,28 @@ namespace Rezervise.BackOffice.Api.Controllers
             [FromBody] CreateSubscriptionPlanByAdminCommand command,
             CancellationToken cancellationToken)
         {
+            var result = await _mediator.Send(command, cancellationToken);
+
+            var failure = AdminFailureResult.FailureOrNull(result);
+            if (failure is not null)
+                return failure;
+
+            return OkEnvelope(result.Value!);
+        }
+
+        /// <summary>
+        /// Paket adı, personel kapasitesi ve aylık/yıllık fiyatları günceller.
+        /// Fiyat geçmişi silinmez; yeni tutar yeni fiyat satırıdır.
+        /// </summary>
+        [HttpPut("subscription-plans/{planId:guid}")]
+        [Authorize(Policy = AdminPermissions.SubscriptionUpdate)]
+        public async Task<IActionResult> UpdateSubscriptionPlan(
+            Guid planId,
+            [FromBody] UpdateSubscriptionPlanByAdminCommand command,
+            CancellationToken cancellationToken)
+        {
+            command.PlanId = planId;
+
             var result = await _mediator.Send(command, cancellationToken);
 
             var failure = AdminFailureResult.FailureOrNull(result);

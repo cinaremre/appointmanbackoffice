@@ -35,6 +35,10 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             builder.Property(x => x.IsActive)
                 .IsRequired()
                 .HasDefaultValue(true);
+
+            builder.Property(x => x.MaxEmployeeCount)
+                .IsRequired()
+                .HasDefaultValue(SubscriptionPlan.DefaultMaxEmployeeCount);
         }
     }
 }

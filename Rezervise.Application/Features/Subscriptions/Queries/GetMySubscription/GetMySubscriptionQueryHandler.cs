@@ -58,9 +58,17 @@ namespace Rezervise.Application.Features.Subscriptions.Queries.GetMySubscription
                     s => s.BusinessId == request.BusinessId && !s.IsDeleted,
                     cancellationToken);
 
+                var now = _dateTime.UtcNow;
+
+                // Gelecek tarihli planlanmış abonelik varsa mevcut (aktif)
+                // abonelik önceliklidir; planlanan kayıt özette görünmez.
                 var subscription = subscriptions
+                    .Where(s => s.IsActiveAt(now))
                     .OrderByDescending(s => s.StartAt)
-                    .FirstOrDefault();
+                    .FirstOrDefault()
+                    ?? subscriptions
+                        .OrderByDescending(s => s.StartAt)
+                        .FirstOrDefault();
 
                 if (subscription is null)
                     return Result<SubscriptionSummaryDto?>.Success(null);
@@ -68,7 +76,7 @@ namespace Rezervise.Application.Features.Subscriptions.Queries.GetMySubscription
                 var plan = await _planRepository.GetByIdAsync(subscription.PlanId, cancellationToken);
 
                 return Result<SubscriptionSummaryDto?>.Success(
-                    SubscriptionMapping.ToSummary(subscription, plan, _dateTime.UtcNow));
+                    SubscriptionMapping.ToSummary(subscription, plan, now));
             }
             catch (Exception ex)
             {

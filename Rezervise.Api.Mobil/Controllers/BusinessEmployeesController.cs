@@ -117,6 +117,10 @@ namespace Rezervise.Api.Controllers
             if (result.IsSuccess)
                 return Ok(result);
 
+            // Personel limiti dolduysa istemci üst paket teklifi gösterebilsin.
+            if (result.Error?.Code == "EMPLOYEE_LIMIT_EXCEEDED")
+                return StatusCode(StatusCodes.Status409Conflict, result);
+
             return BadRequest(result);
         }
 

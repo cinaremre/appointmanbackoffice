@@ -83,6 +83,7 @@ namespace Rezervise.Application.Features.Subscriptions.Queries.GetAvailableSubsc
                         {
                             PlanId = plan.Id,
                             PlanName = plan.Name,
+                            MaxEmployeeCount = plan.MaxEmployeeCount,
                             BillingPeriod = price.BillingPeriod,
                             PriceId = price.Id,
                             NetAmount = breakdown.NetAmount,

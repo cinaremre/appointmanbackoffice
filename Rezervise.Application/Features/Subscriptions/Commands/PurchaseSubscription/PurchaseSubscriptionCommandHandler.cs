@@ -91,8 +91,12 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
                     cancellationToken);
 
                 var latest = subscriptions
+                    .Where(s => s.IsActiveAt(now))
                     .OrderByDescending(s => s.StartAt)
-                    .FirstOrDefault();
+                    .FirstOrDefault()
+                    ?? subscriptions
+                        .OrderByDescending(s => s.StartAt)
+                        .FirstOrDefault();
 
                 // 1. Ücretsiz trial: yalnızca işletme daha önce hiç abone olmadıysa.
                 if (request.UseTrial && latest is null)
@@ -139,6 +143,9 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
                     subscription = latest;
                     subscription.StartNewPeriod(periodStart, periodEnd);
                     subscription.Activate(periodStart, periodEnd);
+
+                    // Planlanmış (gelecek tarihli) paket değişiklikleri iptal edilir.
+                    await ExpireFutureSubscriptionsAsync(subscriptions, subscription.Id, now, cancellationToken);
                 }
                 else
                 {
@@ -228,6 +235,26 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
             {
                 return Result<PurchaseSubscriptionResultDto>.Failure(
                     Error.Internal("Abonelik satın alınırken bir hata oluştu.", ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Gelecek tarihli planlanmış abonelikleri iptal eder. Aynı anda
+        /// yalnızca tek geçerli abonelik kuralının korunması içindir.
+        /// </summary>
+        private async Task ExpireFutureSubscriptionsAsync(
+            IReadOnlyList<BusinessSubscription> subscriptions,
+            Guid keepId,
+            DateTime now,
+            CancellationToken cancellationToken)
+        {
+            foreach (var subscription in subscriptions.Where(s => s.Id != keepId && s.StartAt > now))
+            {
+                if (subscription.Status == EnumSubscriptionStatus.Expired)
+                    continue;
+
+                subscription.MarkExpired();
+                await _subscriptionRepository.UpdateAsync(subscription, cancellationToken);
             }
         }
     }

@@ -171,6 +171,7 @@ namespace Rezervise.Application.Features.Employees.Queries.GetAvailableEmployees
                         BusinessName = e.Business?.Name,
                         IsActive = e.IsActive,
                         IsAvailableForBooking = e.IsAvailableForBooking,
+                        DeactivatedAt = e.DeactivatedAt,
                         DisplayOrder = e.DisplayOrder,
                         CreatedAt = e.CreatedAt,
                         FullName = e.GetFullName(),

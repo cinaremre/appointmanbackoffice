@@ -12,6 +12,20 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Commands.CreateSubs
     public class CreateSubscriptionPlanByAdminCommand : IRequest<Result<Guid>>
     {
         public string Name { get; set; } = string.Empty;
+
+        /// <summary>Paketin izin verdiği en fazla aktif personel sayısı.</summary>
+        public int MaxEmployeeCount { get; set; } = Domain.Entities.SubscriptionPlan.DefaultMaxEmployeeCount;
+
+        /// <summary>Aylık paket fiyatı (KDV hariç).</summary>
+        public decimal? MonthlyNetAmount { get; set; }
+
+        /// <summary>Yıllık paket fiyatı (KDV hariç).</summary>
+        public decimal? YearlyNetAmount { get; set; }
+
+        /// <summary>Fiyat satırlarında kullanılacak KDV oranı (%).</summary>
+        public decimal VatRate { get; set; } = 20m;
+
+        // ===== Geriye uyumluluk =====
         public decimal Price { get; set; }
         public string Currency { get; set; } = "TRY";
         public Domain.Enums.EnumBillingPeriod BillingPeriod { get; set; }

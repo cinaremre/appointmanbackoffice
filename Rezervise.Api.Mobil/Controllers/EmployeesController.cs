@@ -77,6 +77,7 @@ namespace Rezervise.Api.Controllers
         [HttpPost("{id:guid}/activate")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Activate(Guid id, [FromBody] ActivateEmployeeCommand command)
         {
             // ID ve sahip kimliği güvenilir kaynaklardan alınır.
@@ -90,15 +91,20 @@ namespace Rezervise.Api.Controllers
             if (result.IsSuccess)
                 return Ok(result);
 
+            if (result.Error?.Code == "EMPLOYEE_REACTIVATION_NOT_ALLOWED")
+                return StatusCode(StatusCodes.Status409Conflict, result);
+
             return BadRequest(result);
         }
 
         /// <summary>
-        /// Çalışanı pasif eder.
+        /// Çalışanı pasif eder. Ayrılan personel yeniden aktifleştirilemez;
+        /// pasifleştirme sonrası aktif personel sayısı paket kapasitesinin
+        /// altına düşerse alt paket önerisi döner.
         /// </summary>
         [HttpPost("{id:guid}/deactivate")]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<EmployeeDeactivationResultDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<EmployeeDeactivationResultDto>), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Deactivate(Guid id, [FromBody] DeactivateEmployeeCommand command)
         {
             // ID ve sahip kimliği güvenilir kaynaklardan alınır.

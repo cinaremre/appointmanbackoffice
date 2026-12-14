@@ -42,6 +42,10 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Commands.CreateSubs
                 var command = new CreatePlanCommand
                 {
                     Name = request.Name,
+                    MaxEmployeeCount = request.MaxEmployeeCount,
+                    MonthlyNetAmount = request.MonthlyNetAmount,
+                    YearlyNetAmount = request.YearlyNetAmount,
+                    VatRate = request.VatRate,
                     Price = request.Price,
                     Currency = request.Currency,
                     BillingPeriod = request.BillingPeriod,
@@ -70,8 +74,10 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Commands.CreateSubs
                     entityType: "SubscriptionPlan",
                     entityId: result.Value.ToString(),
                     action: "CreatePlan",
-                    newValues: $"Name={request.Name}; Price={request.Price} {request.Currency}; "
-                        + $"BillingPeriod={request.BillingPeriod}; FeatureCount={request.Features.Count}",
+                    newValues: $"Name={request.Name}; MaxEmployees={request.MaxEmployeeCount}; "
+                        + $"MonthlyNet={request.MonthlyNetAmount}; YearlyNet={request.YearlyNetAmount}; "
+                        + $"Price={request.Price} {request.Currency}; BillingPeriod={request.BillingPeriod}; "
+                        + $"FeatureCount={request.Features.Count}",
                     cancellationToken: cancellationToken);
 
                 return Result<Guid>.Success(result.Value);
