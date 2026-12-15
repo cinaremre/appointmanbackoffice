@@ -2,6 +2,7 @@ using System;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
 using Rezervise.Domain.Events.Appointment;
+using Rezervise.Domain.ValueObjects;
 
 namespace Rezervise.Domain.Entities
 {
@@ -29,6 +30,13 @@ namespace Rezervise.Domain.Entities
         public string? GuestFirstName { get; private set; }
         public string? GuestLastName { get; private set; }
 
+        /// <summary>
+        /// Misafir müşterinin iletişim numarası. İşletme randevu sahibine
+        /// ulaşabilsin diye misafir randevularda zorunludur; kanonik E.164
+        /// biçiminde saklanır (ör. +905551112233).
+        /// </summary>
+        public string? GuestPhoneNumber { get; private set; }
+
         // Navigation Properties
         public User User { get; private set; }
         public Business Business { get; private set; }
@@ -51,9 +59,9 @@ namespace Rezervise.Domain.Entities
         // ===== MISAFIR MUSTERI CONSTRUCTOR (kullanıcı hesabı olmadan) =====
         public Appointment(Guid businessId, Guid serviceId, Guid employeeId,
                   DateTime appointmentDate, string guestFirstName, string guestLastName,
-                  string? notes = null)
+                  string guestPhoneNumber, string? notes = null)
             : this(Guid.NewGuid(), null, businessId, serviceId, employeeId, appointmentDate,
-                  notes, validateDate: true, guestFirstName, guestLastName)
+                  notes, validateDate: true, guestFirstName, guestLastName, guestPhoneNumber)
         {
         }
 
@@ -67,15 +75,17 @@ namespace Rezervise.Domain.Entities
         // ===== SEED ICIN CONSTRUCTOR (validasyonsuz) =====
         public Appointment(Guid id, Guid? userId, Guid businessId, Guid serviceId, Guid employeeId,
                   DateTime appointmentDate, string? notes, bool validateDate,
-                  string? guestFirstName = null, string? guestLastName = null)
+                  string? guestFirstName = null, string? guestLastName = null,
+                  string? guestPhoneNumber = null)
             : base(id)
         {
             var hasUser = userId.HasValue && userId.Value != Guid.Empty;
-            var hasGuestName = !string.IsNullOrWhiteSpace(guestFirstName)
-                || !string.IsNullOrWhiteSpace(guestLastName);
+            var hasGuestInfo = !string.IsNullOrWhiteSpace(guestFirstName)
+                || !string.IsNullOrWhiteSpace(guestLastName)
+                || !string.IsNullOrWhiteSpace(guestPhoneNumber);
 
             // İki müşteri biçimi aynı anda kullanılamaz.
-            if (hasUser && hasGuestName)
+            if (hasUser && hasGuestInfo)
                 throw new DomainException("Appointment.CustomerFormConflict");
 
             if (!hasUser)
@@ -83,8 +93,12 @@ namespace Rezervise.Domain.Entities
                 if (string.IsNullOrWhiteSpace(guestFirstName) || string.IsNullOrWhiteSpace(guestLastName))
                     throw new DomainException("Appointment.GuestNameRequired");
 
+                if (string.IsNullOrWhiteSpace(guestPhoneNumber))
+                    throw new DomainException("Appointment.GuestPhoneRequired");
+
                 GuestFirstName = ValidateGuestName(guestFirstName);
                 GuestLastName = ValidateGuestName(guestLastName);
+                GuestPhoneNumber = NormalizeGuestPhone(guestPhoneNumber);
             }
 
             if (businessId == Guid.Empty)
@@ -183,6 +197,18 @@ namespace Rezervise.Domain.Entities
             return $"{GuestFirstName} {GuestLastName}".Trim();
         }
 
+        /// <summary>
+        /// Randevu müşterisinin iletişim numarası. Hesaba bağlı randevularda
+        /// hesabın numarası, misafir randevularda kayıtlı numara kullanılır.
+        /// </summary>
+        public string? GetCustomerPhoneNumber()
+        {
+            if (User is not null && !string.IsNullOrWhiteSpace(User.PhoneNumber?.Value))
+                return User.PhoneNumber.Value;
+
+            return string.IsNullOrWhiteSpace(GuestPhoneNumber) ? null : GuestPhoneNumber;
+        }
+
         private static string ValidateGuestName(string value)
         {
             var trimmed = value.Trim();
@@ -191,6 +217,11 @@ namespace Rezervise.Domain.Entities
 
             return trimmed;
         }
+
+        // Telefon numarası kanonik E.164 biçiminde saklanır; farklı yazımlar
+        // ("0555...", "+90 555...") aynı değere iner.
+        private static string NormalizeGuestPhone(string value)
+            => new PhoneNumber(value).Value;
 
         /// <summary>
         /// Bekleyen randevuyu onaylar.

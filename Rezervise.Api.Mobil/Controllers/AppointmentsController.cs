@@ -39,11 +39,14 @@ namespace Rezervise.Api.Controllers
         /// Müşteri iki biçimden biriyle tanımlanır:
         /// <list type="bullet">
         /// <item><description>Kayıtlı kullanıcı: <c>userId</c> gönderilir; misafir alanları boş bırakılır.</description></item>
-        /// <item><description>Misafir müşteri: <c>userId</c> gönderilmez; <c>guestFirstName</c> ve <c>guestLastName</c> zorunludur.</description></item>
+        /// <item><description>Misafir müşteri: <c>userId</c> gönderilmez; <c>guestFirstName</c>, <c>guestLastName</c> ve <c>guestPhoneNumber</c> zorunludur.</description></item>
         /// </list>
         /// İki biçim birlikte gönderilirse alan bazlı 400 (validation_error) döner.
         /// Misafir randevuda kullanıcı hesabı oluşturulmaz ve hesap tabanlı
-        /// bildirim gönderilmez; ad-soyad randevuda saklanır.
+        /// bildirim gönderilmez; ad-soyad ve telefon randevuda saklanır.
+        /// Telefon, işletmenin randevu sahibine ulaşabilmesi için zorunludur ve
+        /// kanonik biçimde (+90...) saklanır; detay ve işletme listesinde
+        /// <c>userPhoneNumber</c> alanında döner.
         /// Randevu yalnızca işletme sahibi veya o işletmenin çalışanı tarafından
         /// oluşturulabilir.
         /// </remarks>

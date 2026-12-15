@@ -58,6 +58,11 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired(false)
                 .HasMaxLength(50);
 
+            // Misafir müşterinin iletişim numarası (kanonik E.164).
+            builder.Property(x => x.GuestPhoneNumber)
+                .IsRequired(false)
+                .HasMaxLength(20);
+
             builder.Property(x => x.BusinessId)
                 .IsRequired();
 

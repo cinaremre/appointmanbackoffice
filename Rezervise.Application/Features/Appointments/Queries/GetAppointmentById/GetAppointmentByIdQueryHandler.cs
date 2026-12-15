@@ -92,9 +92,10 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentById
                     CreatedAt = appointment.CreatedAt,
 
                     // Navigation property bilgileri
-                    // Misafir randevuda hesap yoktur; ad-soyad randevudan gelir.
+                    // Misafir randevuda hesap yoktur; ad-soyad ve telefon randevudan gelir.
                     UserFullName = appointment.GetCustomerFullName(),
                     UserEmail = appointment.User?.Email,
+                    UserPhoneNumber = appointment.GetCustomerPhoneNumber(),
                     BusinessName = appointment.Business?.Name,
                     ServiceName = appointment.Service?.Name,
                     EmployeeFullName = appointment.Employee?.GetFullName(),

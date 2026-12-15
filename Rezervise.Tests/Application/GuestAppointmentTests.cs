@@ -41,7 +41,9 @@ public class GuestAppointmentTests
         Assert.Null(appointment.UserId);
         Assert.Equal("Ayşe", appointment.GuestFirstName);
         Assert.Equal("Yılmaz", appointment.GuestLastName);
+        Assert.Equal("+905551112233", appointment.GuestPhoneNumber);
         Assert.Equal("Ayşe Yılmaz", appointment.GetCustomerFullName());
+        Assert.Equal("+905551112233", appointment.GetCustomerPhoneNumber());
     }
 
     [Fact]
@@ -83,7 +85,7 @@ public class GuestAppointmentTests
         var business = CreateBusiness();
         var employee = CreateEmployee();
         var appointment = TestData.NewGuestAppointment(
-            Guid.NewGuid(), "Zeynep", "Kaya", BusinessId, ServiceId, EmployeeId,
+            Guid.NewGuid(), "Zeynep", "Kaya", "0212 555 44 33", BusinessId, ServiceId, EmployeeId,
             MondayTenLocalUtc);
 
         NavigationSetter.LinkAppointment(appointment, business, employee);
@@ -102,6 +104,20 @@ public class GuestAppointmentTests
         Assert.Null(result.Value!.UserId);
         Assert.Equal("Zeynep Kaya", result.Value.UserFullName);
         Assert.Null(result.Value.UserEmail);
+        Assert.Equal("+902125554433", result.Value.UserPhoneNumber);
+    }
+
+    [Fact]
+    public void Entity_ShouldRequireGuestPhone()
+    {
+        Assert.Throws<DomainException>(() => new Appointment(
+            BusinessId,
+            ServiceId,
+            EmployeeId,
+            MondayTenLocalUtc,
+            "Ayşe",
+            "Yılmaz",
+            guestPhoneNumber: "  "));
     }
 
     [Fact]
@@ -129,7 +145,8 @@ public class GuestAppointmentTests
             EmployeeId,
             MondayTenLocalUtc,
             "A",
-            "Yılmaz"));
+            "Yılmaz",
+            "0555 111 22 33"));
     }
 
     [Fact]
@@ -159,6 +176,45 @@ public class GuestAppointmentTests
         Assert.Contains(validation.Errors, e => e.PropertyName == nameof(command.GuestLastName));
     }
 
+    [Fact]
+    public void Validator_ShouldRequireGuestPhone_WhenUserIdMissing()
+    {
+        var validator = new CreateAppointmentCommandValidator(new StubDateTimeService(NowUtc));
+        var command = NewGuestCommand("Ayşe", "Yılmaz");
+        command.GuestPhoneNumber = null;
+
+        var validation = validator.Validate(command);
+
+        Assert.False(validation.IsValid);
+        Assert.Contains(validation.Errors, e => e.PropertyName == nameof(command.GuestPhoneNumber));
+    }
+
+    [Fact]
+    public void Validator_ShouldRejectInvalidGuestPhone()
+    {
+        var validator = new CreateAppointmentCommandValidator(new StubDateTimeService(NowUtc));
+        var command = NewGuestCommand("Ayşe", "Yılmaz");
+        command.GuestPhoneNumber = "123";
+
+        var validation = validator.Validate(command);
+
+        Assert.False(validation.IsValid);
+        Assert.Contains(validation.Errors, e => e.PropertyName == nameof(command.GuestPhoneNumber));
+    }
+
+    [Fact]
+    public void Validator_ShouldRejectGuestPhone_WhenUserIdGiven()
+    {
+        var validator = new CreateAppointmentCommandValidator(new StubDateTimeService(NowUtc));
+        var command = NewGuestCommand("Ayşe", "Yılmaz");
+        command.UserId = CustomerId;
+
+        var validation = validator.Validate(command);
+
+        Assert.False(validation.IsValid);
+        Assert.Contains(validation.Errors, e => e.PropertyName == nameof(command.GuestPhoneNumber));
+    }
+
     private static CreateAppointmentCommand NewGuestCommand(
         string firstName,
         string lastName) => new()
@@ -166,6 +222,7 @@ public class GuestAppointmentTests
         UserId = null,
         GuestFirstName = firstName,
         GuestLastName = lastName,
+        GuestPhoneNumber = "0555 111 22 33",
         BusinessId = BusinessId,
         ServiceId = ServiceId,
         EmployeeId = EmployeeId,

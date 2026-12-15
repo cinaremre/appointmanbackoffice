@@ -1,4 +1,6 @@
+using Rezervise.Domain.Exceptions;
 using Rezervise.Domain.Interfaces;
+using Rezervise.Domain.ValueObjects;
 using FluentValidation;
 
 namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
@@ -66,6 +68,15 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                 .WithMessage("Misafir soyadı 2-50 karakter arasında olmalıdır.")
                 .When(x => !HasUserId(x));
 
+            // İletişim kopmasın diye misafir randevuda telefon zorunlu.
+            RuleFor(x => x.GuestPhoneNumber)
+                .Cascade(CascadeMode.Stop)
+                .NotEmpty()
+                .WithMessage("Misafir telefon numarası boş olamaz.")
+                .Must(BeValidPhoneNumber)
+                .WithMessage("Geçersiz telefon numarası formatı.")
+                .When(x => !HasUserId(x));
+
             // Kullanıcı kimliği varken misafir alanları gönderilemez.
             RuleFor(x => x.GuestFirstName)
                 .Empty()
@@ -76,6 +87,11 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                 .Empty()
                 .When(x => HasUserId(x) && !string.IsNullOrWhiteSpace(x.GuestLastName))
                 .WithMessage("Kullanıcı ID ile misafir soyadı birlikte gönderilemez.");
+
+            RuleFor(x => x.GuestPhoneNumber)
+                .Empty()
+                .When(x => HasUserId(x) && !string.IsNullOrWhiteSpace(x.GuestPhoneNumber))
+                .WithMessage("Kullanıcı ID ile misafir telefonu birlikte gönderilemez.");
         }
 
         // Guid.Empty "gönderilmedi" olarak kabul edilir.
@@ -86,6 +102,22 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         {
             var trimmed = value?.Trim();
             return trimmed is { Length: >= 2 and <= 50 };
+        }
+
+        private static bool BeValidPhoneNumber(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
+
+            try
+            {
+                _ = new PhoneNumber(value);
+                return true;
+            }
+            catch (DomainException)
+            {
+                return false;
+            }
         }
 
         // İstek tarihi UTC anıdır; mesai saatleri ise işletmenin yerel duvar saatidir.

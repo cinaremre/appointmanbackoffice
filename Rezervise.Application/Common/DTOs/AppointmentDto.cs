@@ -21,6 +21,12 @@ namespace Rezervise.Application.Common.DTOs
         // Navigation property bilgileri
         public string? UserFullName { get; set; }
         public string? UserEmail { get; set; }
+
+        /// <summary>
+        /// Müşterinin iletişim numarası. Kayıtlı kullanıcıda hesabın numarası,
+        /// misafir randevuda işletmenin girdiği numara döner.
+        /// </summary>
+        public string? UserPhoneNumber { get; set; }
         public string? BusinessName { get; set; }
         public string? ServiceName { get; set; }
         public string? EmployeeFullName { get; set; }

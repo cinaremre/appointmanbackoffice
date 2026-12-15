@@ -123,9 +123,10 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
                     CreatedAt = a.CreatedAt,
 
                     // Ad alanları: işletme randevu listesinde dolu gelmeli.
-                    // Misafir randevuda hesap yoktur; ad-soyad randevudan gelir.
+                    // Misafir randevuda hesap yoktur; ad-soyad ve telefon randevudan gelir.
                     UserFullName = a.GetCustomerFullName(),
                     UserEmail = a.User?.Email,
+                    UserPhoneNumber = a.GetCustomerPhoneNumber(),
                     ServiceName = a.Service?.Name,
                     EmployeeFullName = a.Employee?.GetFullName(),
                     EmployeeTitle = a.Employee?.Title

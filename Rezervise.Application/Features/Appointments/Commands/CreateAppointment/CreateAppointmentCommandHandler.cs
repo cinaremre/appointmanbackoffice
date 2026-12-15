@@ -256,6 +256,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                             start,
                             request.GuestFirstName!.Trim(),
                             request.GuestLastName!.Trim(),
+                            request.GuestPhoneNumber!.Trim(),
                             request.Notes);
 
                     // Bitiş saati her zaman yazılır; çakışma penceresi DB ile aynı olur.

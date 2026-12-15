@@ -35,6 +35,14 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         /// </summary>
         public string? GuestLastName { get; set; }
 
+        /// <summary>
+        /// Misafir müşterinin telefon numarası. Yalnızca <see cref="UserId"/>
+        /// gönderilmediğinde kullanılır ve bu durumda zorunludur; işletmenin
+        /// randevu sahibine ulaşabilmesi için gereklidir. "0555 111 22 33" ve
+        /// "+90 555 111 22 33" gibi yazımlar kabul edilir, kanonik biçimde saklanır.
+        /// </summary>
+        public string? GuestPhoneNumber { get; set; }
+
         public Guid BusinessId { get; set; }
         public Guid ServiceId { get; set; }
         public Guid EmployeeId { get; set; }

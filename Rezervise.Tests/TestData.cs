@@ -111,6 +111,7 @@ public static class TestData
         Guid id,
         string guestFirstName,
         string guestLastName,
+        string guestPhoneNumber,
         Guid businessId,
         Guid serviceId,
         Guid employeeId,
@@ -125,6 +126,7 @@ public static class TestData
             appointmentDate,
             guestFirstName,
             guestLastName,
+            guestPhoneNumber,
             notes: null);
 
         // Seed kurucusu yerine misafir kurucusu kullanıldığı için geçmiş

@@ -95,6 +95,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByU
                     CreatedAt = a.CreatedAt,
                     UserFullName = a.User?.GetFullName(),
                     UserEmail = a.User?.Email,
+                    UserPhoneNumber = a.GetCustomerPhoneNumber(),
                     BusinessName = a.Business?.Name,
                     ServiceName = a.Service?.Name,
                     EmployeeFullName = a.Employee?.GetFullName(),
