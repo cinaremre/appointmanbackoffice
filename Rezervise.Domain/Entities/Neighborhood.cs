@@ -7,14 +7,16 @@ namespace Rezervise.Domain.Entities
 {
     /// <summary>
     /// Mahalle (örnek: Caferağa, Moda).
-    /// Her mahallenin bir locality'si vardır.
-    /// Zincir: İl -> İlçe -> Locality -> Mahalle.
+    /// Her mahalle bir ilçeye bağlıdır; semt (locality) opsiyoneldir.
+    /// Zincir: İl -> İlçe -> Mahalle; mahalle ayrıca bir semte bağlı olabilir.
     /// </summary>
     public class Neighborhood : IAggregateRoot
     {
         public int Id { get; private set; }
-        public int LocalityId { get; private set; }
-        public Locality Locality { get; private set; }
+        public int DistrictId { get; private set; }
+        public District District { get; private set; }
+        public int? LocalityId { get; private set; }
+        public Locality? Locality { get; private set; }
         public string Name { get; private set; }
         public string SearchName { get; private set; }
         public bool IsActive { get; private set; }
@@ -30,11 +32,18 @@ namespace Rezervise.Domain.Entities
 
         private Neighborhood() { } // EF Core
 
-        public Neighborhood(int localityId, string name)
+        /// <summary>
+        /// Yeni mahalle oluşturur. İlçe zorunlu, semt opsiyoneldir.
+        /// </summary>
+        public Neighborhood(int districtId, string name, int? localityId = null)
         {
-            if (localityId <= 0)
+            if (districtId <= 0)
+                throw new DomainException("District.IdInvalid");
+
+            if (localityId.HasValue && localityId.Value <= 0)
                 throw new DomainException("Locality.IdInvalid");
 
+            DistrictId = districtId;
             LocalityId = localityId;
             SetName(name);
             IsActive = true;
@@ -46,19 +55,36 @@ namespace Rezervise.Domain.Entities
         /// Kaynak verideki mahalle ID'si korunur; referans veri aktarımında
         /// ID'lerin değişmemesi gerekir.
         /// </summary>
-        public Neighborhood(int id, int localityId, string name)
+        public Neighborhood(int id, int districtId, int? localityId, string name)
         {
             if (id <= 0)
                 throw new DomainException("Neighborhood.IdInvalid");
 
-            if (localityId <= 0)
+            if (districtId <= 0)
+                throw new DomainException("District.IdInvalid");
+
+            if (localityId.HasValue && localityId.Value <= 0)
                 throw new DomainException("Locality.IdInvalid");
 
             Id = id;
+            DistrictId = districtId;
             LocalityId = localityId;
             SetName(name);
             IsActive = true;
             CreatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Mahalleyi bir semte bağlar; null verilirse semt bağı kaldırılır
+        /// (mahalle yine ilçesine bağlı kalır).
+        /// </summary>
+        public void SetLocality(int? localityId)
+        {
+            if (localityId.HasValue && localityId.Value <= 0)
+                throw new DomainException("Locality.IdInvalid");
+
+            LocalityId = localityId;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void SetName(string name)

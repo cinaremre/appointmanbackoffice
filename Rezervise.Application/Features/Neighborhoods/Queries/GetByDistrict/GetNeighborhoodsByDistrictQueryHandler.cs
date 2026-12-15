@@ -7,24 +7,22 @@ using MediatR;
 namespace Rezervise.Application.Features.Neighborhoods.Queries.GetByDistrict
 {
     /// <summary>
-    /// İlçe → locality → mahalle zincirini tek sorguda çözer. Böylece istemci
-    /// önce semt listesini, sonra her semt için mahalle listesini çağırmak zorunda
-    /// kalmaz. Semti (localityId) boş olan mahalleler de listede kalır.
+    /// Bir ilçeye bağlı tüm mahalleleri semt ayrımı yapmadan getirir.
+    /// Mahalleler ilçeye doğrudan bağlıdır; semt (locality) opsiyoneldir.
+    /// Böylece istemci önce semt listesini, sonra her semt için mahalle
+    /// listesini çağırmak zorunda kalmaz; semti olmayan mahalleler de döner.
     /// </summary>
     public class GetNeighborhoodsByDistrictQueryHandler
         : IRequestHandler<GetNeighborhoodsByDistrictQuery, Result<List<NeighborhoodDto>>>
     {
         private readonly IRepository<District> _districtRepository;
-        private readonly IRepository<Locality> _localityRepository;
         private readonly IRepository<Neighborhood> _neighborhoodRepository;
 
         public GetNeighborhoodsByDistrictQueryHandler(
             IRepository<District> districtRepository,
-            IRepository<Locality> localityRepository,
             IRepository<Neighborhood> neighborhoodRepository)
         {
             _districtRepository = districtRepository;
-            _localityRepository = localityRepository;
             _neighborhoodRepository = neighborhoodRepository;
         }
 
@@ -47,32 +45,25 @@ namespace Rezervise.Application.Features.Neighborhoods.Queries.GetByDistrict
                     return Result<List<NeighborhoodDto>>.Failure(
                         Error.NotFound("İlçe", request.DistrictId.ToString()));
 
-                // 2. İlçeye bağlı semtleri getir
-                var localities = await _localityRepository.FindAsync(
-                    l => l.DistrictId == request.DistrictId,
-                    cancellationToken);
-
-                var localityIds = localities.Select(l => l.Id).ToHashSet();
-
-                // 3. Bu semtlerin mahalleleri. Semti olmayan (localityId = 0)
-                //    mahalleler de istemcide eksik kalmasın diye listeye dahil edilir.
+                // 2. İlçeye doğrudan bağlı mahalleler (semt zorunlu değil)
                 var neighborhoods = await _neighborhoodRepository.FindAsync(
-                    n => n.LocalityId == 0 || localityIds.Contains(n.LocalityId),
+                    n => n.DistrictId == request.DistrictId,
                     cancellationToken);
 
-                // 4. Aktif filtreleme
+                // 3. Aktif filtreleme
                 var filtered = neighborhoods.AsEnumerable();
                 if (request.OnlyActive.HasValue && request.OnlyActive.Value)
                     filtered = filtered.Where(n => n.IsActive);
 
-                // 5. DTO'ya dönüştür. localityId = 0 "boş" anlamına gelir.
+                // 4. DTO'ya dönüştür. localityId null ise mahallenin semti yoktur.
                 var dtos = filtered
                     .OrderBy(n => n.Name)
                     .Select(n => new NeighborhoodDto
                     {
                         Id = n.Id,
                         Name = n.Name,
-                        LocalityId = n.LocalityId == 0 ? null : n.LocalityId,
+                        DistrictId = n.DistrictId,
+                        LocalityId = n.LocalityId,
                         IsActive = n.IsActive
                     })
                     .ToList();

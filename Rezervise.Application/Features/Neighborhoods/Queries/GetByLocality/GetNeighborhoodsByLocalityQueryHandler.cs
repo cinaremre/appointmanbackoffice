@@ -50,6 +50,7 @@ namespace Rezervise.Application.Features.Neighborhoods.Queries.GetByLocality
                     {
                         Id = n.Id,
                         Name = n.Name,
+                        DistrictId = n.DistrictId,
                         LocalityId = n.LocalityId,
                         IsActive = n.IsActive
                     })

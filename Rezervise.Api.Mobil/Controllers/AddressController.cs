@@ -109,8 +109,9 @@ namespace Rezervise.Api.Controllers
 
         /// <summary>
         /// Bir ilçenin tüm mahallelerini (semt ayrımı olmadan) getirir.
+        /// Mahalleler ilçeye doğrudan bağlıdır; semt zorunlu değildir.
         /// Mobil adres seçiminde ilçe seçildikten sonra tek çağrıyla mahalle
-        /// listesi alınır; semti (localityId) boş olan mahalleler de döner.
+        /// listesi alınır; semti (localityId) olmayan mahalleler de döner.
         /// </summary>
         /// <param name="districtId">İlçe ID'si</param>
         /// <param name="onlyActive">Sadece aktif mahalleler mi? (opsiyonel)</param>

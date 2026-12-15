@@ -209,7 +209,7 @@ namespace Rezervise.Application.Features.Autocomplete.Queries.Search
                 Id = n.Id.ToString(),
                 Name = n.Name,
                 Type = "neighborhood",
-                ParentId = n.LocalityId.ToString(),
+                ParentId = n.LocalityId?.ToString(),
                 ParentName = n.Locality?.Name
             }).ToList();
 

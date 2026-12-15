@@ -2926,12 +2926,15 @@ namespace Rezervise.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("DistrictId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
-                    b.Property<int>("LocalityId")
+                    b.Property<int?>("LocalityId")
                         .HasColumnType("int");
 
                     b.Property<string>("Name")
@@ -2949,6 +2952,9 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DistrictId")
+                        .HasDatabaseName("IX_Neighborhoods_DistrictId");
+
                     b.HasIndex("IsActive")
                         .HasDatabaseName("IX_Neighborhoods_IsActive");
 
@@ -2957,6 +2963,9 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasIndex("SearchName")
                         .HasDatabaseName("IX_Neighborhoods_SearchName");
+
+                    b.HasIndex("DistrictId", "SearchName")
+                        .HasDatabaseName("IX_Neighborhoods_DistrictId_SearchName");
 
                     b.HasIndex("LocalityId", "SearchName")
                         .HasDatabaseName("IX_Neighborhoods_LocalityId_SearchName");
@@ -5420,11 +5429,18 @@ namespace Rezervise.Infrastructure.Migrations
 
             modelBuilder.Entity("Rezervise.Domain.Entities.Neighborhood", b =>
                 {
+                    b.HasOne("Rezervise.Domain.Entities.District", "District")
+                        .WithMany()
+                        .HasForeignKey("DistrictId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Rezervise.Domain.Entities.Locality", "Locality")
                         .WithMany("Neighborhoods")
                         .HasForeignKey("LocalityId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("District");
 
                     b.Navigation("Locality");
                 });

@@ -51340,6 +51340,13 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
             var total = 0;
             var batch = new List<Neighborhood>(BatchSize);
 
+            // Mahalle kayıtları ilçeye doğrudan bağlanır; semt (locality) bağı
+            // kaynak verideki localityId üzerinden korunur. İlçe bilgisi
+            // Localities tablosundan türetilir (LocalitySeed daha önce çalışır).
+            var localityDistricts = await context.Localities
+                .Select(l => new { l.Id, l.DistrictId })
+                .ToDictionaryAsync(l => l.Id, l => l.DistrictId);
+
             foreach (var line in RawNeighborhoods)
             {
                 // Ham satır formatı: <localityId>:<mahalleId>:<ad>
@@ -51348,7 +51355,13 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
                 var localityId = int.Parse(parts[0], CultureInfo.InvariantCulture);
                 var neighborhoodId = int.Parse(parts[1], CultureInfo.InvariantCulture);
 
-                batch.Add(new Neighborhood(neighborhoodId, localityId, parts[2]));
+                if (!localityDistricts.TryGetValue(localityId, out var districtId))
+                {
+                    throw new InvalidOperationException(
+                        $"Mahalle seed: locality {localityId} bulunamadı (mahalle {neighborhoodId}).");
+                }
+
+                batch.Add(new Neighborhood(neighborhoodId, districtId, localityId, parts[2]));
 
                 if (batch.Count < BatchSize)
                     continue;

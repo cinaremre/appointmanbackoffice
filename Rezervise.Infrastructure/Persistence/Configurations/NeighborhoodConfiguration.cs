@@ -17,8 +17,11 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             builder.Property(x => x.Id)
                 .ValueGeneratedNever();
 
-            builder.Property(x => x.LocalityId)
+            builder.Property(x => x.DistrictId)
                 .IsRequired();
+
+            builder.Property(x => x.LocalityId)
+                .IsRequired(false);
 
             builder.Property(x => x.Name)
                 .IsRequired()
@@ -38,10 +41,22 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             builder.Property(x => x.UpdatedAt)
                 .IsRequired(false);
 
+            builder.HasOne(x => x.District)
+                .WithMany()
+                .HasForeignKey(x => x.DistrictId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasOne(x => x.Locality)
                 .WithMany(x => x.Neighborhoods)
                 .HasForeignKey(x => x.LocalityId)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasIndex(x => x.DistrictId)
+                .HasDatabaseName("IX_Neighborhoods_DistrictId");
+
+            builder.HasIndex(x => new { x.DistrictId, x.SearchName })
+                .HasDatabaseName("IX_Neighborhoods_DistrictId_SearchName");
 
             builder.HasIndex(x => x.LocalityId)
                 .HasDatabaseName("IX_Neighborhoods_LocalityId");

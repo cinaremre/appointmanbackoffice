@@ -5,8 +5,12 @@ namespace Rezervise.Application.Common.DTOs
         public int Id { get; set; }
         public string Name { get; set; }
 
+        /// <summary>Bağlı olduğu ilçe.</summary>
+        public int DistrictId { get; set; }
+
         /// <summary>
-        /// Bağlı olduğu semt (locality). Semti olmayan mahalleler için null döner.
+        /// Bağlı olduğu semt (locality). Semt zorunlu değildir; semti olmayan
+        /// mahalleler için null döner.
         /// </summary>
         public int? LocalityId { get; set; }
 
