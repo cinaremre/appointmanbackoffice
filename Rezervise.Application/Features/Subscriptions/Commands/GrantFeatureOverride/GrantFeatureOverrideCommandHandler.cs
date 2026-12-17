@@ -38,7 +38,7 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.GrantFeatureOver
             try
             {
                 // 1. Yetki: erişim kararı platform yöneticisi işidir.
-                if (!CallerAuthorization.IsAdministrator(_currentUser))
+                if (!CallerAuthorization.IsAdministrator(_currentUser) && !_currentUser.IsInRole("PlatformAdmin"))
                     return Result<Guid>.Failure(Error.Forbidden("Özellik override yalnız platform yöneticileri içindir."));
 
                 // 2. İşletme kontrolü.
@@ -52,6 +52,9 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.GrantFeatureOver
                     return Result<Guid>.Failure(Error.NotFound("Özellik", request.FeatureId.ToString()));
 
                 // 4. Override kaydını oluştur. GrantedBy gövdeden değil JWT kimliğinden alınır.
+                if (!request.IsEnabled && feature.Kind == Domain.Enums.FeatureKind.Core)
+                    return Result<Guid>.Failure(FeatureErrors.CoreImmutable());
+
                 var overrideRecord = new BusinessFeatureOverride(
                     request.BusinessId,
                     request.FeatureId,

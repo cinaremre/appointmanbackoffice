@@ -38,6 +38,9 @@ namespace Rezervise.Api.Workflow
                 try
                 {
                     await SweepAsync(stoppingToken);
+                    using var messagingScope = _scopeFactory.CreateScope();
+                    var messaging = messagingScope.ServiceProvider.GetService<Rezervise.Application.Features.Capacity.Messaging>();
+                    if (messaging != null) await messaging.Sweep(stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
@@ -69,7 +72,7 @@ namespace Rezervise.Api.Workflow
             var candidates = await appointments.FindAsync(
                 a => !a.IsDeleted &&
                      (a.Status == EnumAppointmentStatus.Pending || a.Status == EnumAppointmentStatus.Confirmed) &&
-                     a.AppointmentDate >= sweepStart &&
+                     a.AppointmentDate >= sweepStart.AddDays(-1) &&
                      a.AppointmentDate <= sweepEnd,
                 cancellationToken);
 

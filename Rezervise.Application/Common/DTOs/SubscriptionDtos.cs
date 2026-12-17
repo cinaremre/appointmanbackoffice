@@ -42,6 +42,18 @@ namespace Rezervise.Application.Common.DTOs
         public string? Currency { get; init; }
         public bool AutoRenew { get; init; }
         public bool HasAccess { get; init; }
+
+        /// <summary>İşletmenin eklentileri (aktif/planlanan/kapsananlar).</summary>
+        public IReadOnlyList<AddOnSummaryDto> AddOns { get; init; } = Array.Empty<AddOnSummaryDto>();
+
+        /// <summary>Plan + faturalanabilir eklentiler toplamı (KDV hariç).</summary>
+        public decimal? TotalNetAmount { get; init; }
+
+        /// <summary>Plan + faturalanabilir eklentiler toplamı KDV tutarı.</summary>
+        public decimal? TotalVatAmount { get; init; }
+
+        /// <summary>Plan + faturalanabilir eklentiler toplamı (KDV dahil).</summary>
+        public decimal? TotalGrossAmount { get; init; }
     }
 
     /// <summary>Ödeme ve iade kaydı.</summary>
@@ -66,6 +78,10 @@ namespace Rezervise.Application.Common.DTOs
         public Guid? RefersToPaymentId { get; init; }
         public EnumInvoiceStatus InvoiceStatus { get; init; }
         public string? InvoiceNumber { get; init; }
+
+        /// <summary>Ödeme kalemleri (plan, add-on, fark, indirim).</summary>
+        public IReadOnlyList<SubscriptionPaymentLineDto> Lines { get; init; }
+            = Array.Empty<SubscriptionPaymentLineDto>();
     }
 
     /// <summary>Faturalandırma kuyruğu satırı.</summary>

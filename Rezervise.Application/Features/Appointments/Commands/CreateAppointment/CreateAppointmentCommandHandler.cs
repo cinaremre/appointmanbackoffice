@@ -30,6 +30,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         private readonly IDateTimeService _dateTimeService;
         private readonly IUnitOfWork _unitOfWork;
         private readonly RezerviseMetrics _metrics;
+        private readonly Capacity.BookingCapacity? _capacity;
         private readonly ICurrentUserService _currentUser;
 
         public CreateAppointmentCommandHandler(
@@ -45,7 +46,8 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
             IDateTimeService dateTimeService,
             IUnitOfWork unitOfWork,
             RezerviseMetrics metrics,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            Capacity.BookingCapacity? capacity = null)
         {
             _appointmentRepository = appointmentRepository;
             _businessRepository = businessRepository;
@@ -60,19 +62,37 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
             _unitOfWork = unitOfWork;
             _metrics = metrics;
             _currentUser = currentUser;
+            _capacity = capacity;
         }
 
         public async Task<Result<Guid>> Handle(CreateAppointmentCommand request, CancellationToken cancellationToken)
         {
             try
             {
-                if (!_currentUser.IsAuthenticated || _currentUser.UserId is null)
-                    return Result<Guid>.Failure(Error.Unauthorized("Auth.Unauthorized"));
-
-                // Gövdeye güvenilmez; isteği yapan kişi ambient kimlikten belirlenir.
-                var requesterId = _currentUser.UserId.Value;
-                request.RequesterId = requesterId;
                 var now = _dateTimeService.UtcNow;
+                // ProposalId dışarıdan bağlanamaz. Süreli bağlantıyı veya işletmenin
+                // otomatik tekrar ayarını doğrulayan Rebooking servisi üretir.
+                RebookProposal? proposal = null;
+                if (request.ProposalId is Guid proposalId)
+                {
+                    proposal = await _unitOfWork.Repository<RebookProposal>().GetByIdAsync(proposalId,cancellationToken);
+                    if (proposal == null || proposal.IsDeleted || proposal.ExpiresAt <= now || proposal.BusinessId != request.BusinessId
+                        || proposal.CustomerId != request.UserId || proposal.ProposedAt != request.AppointmentDate)
+                        return Result<Guid>.Failure(Error.Forbidden());
+                    var source = await _appointmentRepository.GetByIdAsync(proposal.AppointmentId,cancellationToken);
+                    if (source is null || source.IsDeleted || source.Status != EnumAppointmentStatus.Completed ||
+                        source.BusinessId != proposal.BusinessId || source.UserId != proposal.CustomerId ||
+                        source.ServiceId != request.ServiceId || source.EmployeeId != request.EmployeeId || source.GroupSize != request.GroupSize)
+                        return Result<Guid>.Failure(Error.Forbidden());
+                    if (proposal.AcceptedAppointmentId.HasValue) return Result<Guid>.Success(proposal.AcceptedAppointmentId.Value);
+                    request.RequesterId = proposal.CustomerId;
+                }
+                else
+                {
+                    if (!_currentUser.IsAuthenticated || _currentUser.UserId is null)
+                        return Result<Guid>.Failure(Error.Unauthorized("Auth.Unauthorized"));
+                    request.RequesterId = _currentUser.UserId.Value;
+                }
 
                 // Müşteri biçimi: kayıtlı kullanıcı veya misafir ad-soyad.
                 // İkisinin birlikte gönderilmesi validator tarafından reddedilir.
@@ -153,7 +173,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                         return Result<Guid>.Failure(Error.BusinessRule("Çalışan bu hizmeti veremiyor."));
 
                     // 6. Yetki kontrolü - kimlik JWT üzerinden çözülür.
-                    var authorizationResult = await CheckAuthorizationAsync(request, business, token);
+                    var authorizationResult = proposal == null ? await CheckAuthorizationAsync(request, business, token) : Result.Success();
                     if (authorizationResult.IsFailure)
                         return Result<Guid>.Failure(authorizationResult.Error!);
 
@@ -200,7 +220,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                             return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
 
                         activeAppointmentCount = await CountActiveAppointmentsAsync(
-                            customerId, request.BusinessId, now, token);
+                            customerId, request.BusinessId, now, token, request.SeriesId);
                         activeLimitReached = activeAppointmentCount >= 2;
                     }
 
@@ -214,7 +234,8 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                         cancellationToken: token,
                         bufferMinutes: business.AppointmentBufferMinutes);
 
-                    if (hasConflict)
+                    if (hasConflict && (_capacity == null || !await _capacity.CanShare(service, request.EmployeeId, start, end,
+                        business.AppointmentBufferMinutes, request.GroupSize, null, customerUserId, token)))
                         return Result<Guid>.Failure(ConcurrencyErrors.BookingConflict());
 
                     if (customerUserId is Guid confirmedCustomerId)
@@ -227,6 +248,10 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                         //     aynı transaction'da.
                         if (activeLimitReached)
                         {
+                            // Sistem tarafından üretilen tekrarlar müşterinin ihlal sayısını artırmaz.
+                            if (request.SeriesId.HasValue || request.ProposalId.HasValue)
+                                return Result<Guid>.Failure(Error.Conflict("Aktif randevu sınırı dolu."));
+
                             var blacklistEntry = new BlacklistEntry(
                                 confirmedCustomerId,
                                 request.BusinessId,
@@ -265,6 +290,40 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                     // Domain tarafındaki geçmiş tarih kontrolü aynı referans zamanı kullanır.
                     appointment.SetAppointmentDate(start, now);
 
+                    var offer = request.WaitlistOfferId.HasValue
+                        ? await _unitOfWork.Repository<WaitlistOffer>().GetByIdAsync(request.WaitlistOfferId.Value, token) : null;
+                    if (request.WaitlistOfferId.HasValue && (offer is null || offer.BusinessId != appointment.BusinessId ||
+                        offer.Status != EnumWaitlistOfferStatus.Pending || offer.ExpiresAt <= now || offer.SlotStart != start))
+                        return Result<Guid>.Failure(Error.Conflict("Teklif artık geçerli değil."));
+                    if (_capacity is not null)
+                    {
+                        var error = await _capacity.ReserveAsync(appointment, service, request.GroupSize, request.SeriesId, token);
+                        if (error is not null) return Result<Guid>.Failure(error);
+                    }
+                    else appointment.Snapshot(service.PriceAmount, service.PriceCurrency, 1, null, null);
+                    if (request.WalkInId is Guid walkInId)
+                    {
+                        var waiting = await _unitOfWork.Repository<WalkInEntry>().GetByIdAsync(walkInId,token);
+                        if (waiting == null || waiting.IsDeleted || waiting.BusinessId != request.BusinessId || waiting.ServiceId != request.ServiceId ||
+                            waiting.Status is not ("Called" or "Waiting")) return Result<Guid>.Failure(Error.Conflict("Sıra kaydı artık uygun değil."));
+                        if (waiting.Status == "Waiting") waiting.Advance("call",now);
+                        waiting.Advance("complete",now);
+                    }
+                    if (offer is not null)
+                    {
+                        var entry = await _unitOfWork.Repository<WaitlistEntry>().GetByIdAsync(offer.WaitlistEntryId, token);
+                        if (entry is null || entry.CustomerId != customerUserId || entry.ServiceId != appointment.ServiceId ||
+                            entry.BusinessId != appointment.BusinessId || entry.Status != EnumWaitlistEntryStatus.Active)
+                            throw new DomainException("Bekleme listesi kaydı geçersiz.");
+                        offer.Accept(now);
+                        offer.AcceptedAppointmentId = appointment.Id;
+                        entry.Fulfill(now);
+                        var others = await _unitOfWork.Repository<WaitlistOffer>().FindAsync(o =>
+                            o.BusinessId == offer.BusinessId && o.Id != offer.Id && o.Status == EnumWaitlistOfferStatus.Pending
+                            && (o.SlotStart == start || o.WaitlistEntryId == entry.Id), token);
+                        foreach (var other in others) other.Supersede();
+                    }
+                    if (proposal != null) proposal.AcceptedAppointmentId = appointment.Id;
                     await _appointmentRepository.AddAsync(appointment, token);
 
                     if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
@@ -331,7 +390,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         {
             return await _blacklistRepository.ExistsAsync(
                 b => b.UserId == userId &&
-                     b.BusinessId == businessId &&
+                     b.BusinessId == businessId && b.RemovedAt == null &&
                      !b.IsDeleted,
                 cancellationToken);
         }
@@ -341,7 +400,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
             Guid userId,
             Guid businessId,
             DateTime now,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, Guid? seriesId)
         {
             // Aktif = tarihi gelmemiş, iptal edilmemiş, tamamlanmamış
             var appointments = await _appointmentRepository.FindAsync(
@@ -353,7 +412,8 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
                      !a.IsDeleted,
                 cancellationToken);
 
-            return appointments.Count;
+            return appointments.Where(a => seriesId == null || a.SeriesId != seriesId)
+                .Select(a => a.SeriesId ?? a.Id).Distinct().Count();
         }
 
         // ===== 3 FARKLI ISLETMEDE KARA LISTEDE MI? =====

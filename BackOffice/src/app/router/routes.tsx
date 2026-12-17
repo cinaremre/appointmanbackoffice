@@ -7,6 +7,8 @@ import { PERMISSIONS, OWNER_PERMISSIONS } from "../../shared/constants/permissio
 /** Lazy yüklenen feature modülleri (doküman 26.1 code splitting). */
 const LoginPage = lazy(() => import("../../features/auth/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const DashboardPage = lazy(() => import("../../features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const OwnerCapacityPage = lazy(() => import("../../features/owner/pages/OwnerCapacityPage").then(m => ({default:m.OwnerCapacityPage})));
+const OwnerAddOnsPage = lazy(() => import("../../features/owner/pages/OwnerAddOnsPage").then(m => ({ default: m.OwnerAddOnsPage })));
 const OwnerDashboardPage = lazy(() => import("../../features/owner/pages/OwnerDashboardPage").then((m) => ({ default: m.OwnerDashboardPage })));
 const OwnerBusinessPage = lazy(() => import("../../features/owner/pages/OwnerBusinessPage").then((m) => ({ default: m.OwnerBusinessPage })));
 const OwnerServicesPage = lazy(() => import("../../features/owner/pages/OwnerServicesPage").then((m) => ({ default: m.OwnerServicesPage })));
@@ -41,6 +43,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: "owner", element: <RequirePermission permission={OWNER_PERMISSIONS.dashboard}><OwnerDashboardPage /></RequirePermission> },
+      { path: "owner/capacity", element: <RequirePermission permission={OWNER_PERMISSIONS.business}><OwnerCapacityPage /></RequirePermission> },
+      { path: "owner/addons", element: <RequirePermission permission={OWNER_PERMISSIONS.business}><OwnerAddOnsPage /></RequirePermission> },
       { path: "owner/business", element: <RequirePermission permission={OWNER_PERMISSIONS.business}><OwnerBusinessPage /></RequirePermission> },
       { path: "owner/services", element: <RequirePermission permission={OWNER_PERMISSIONS.services}><OwnerServicesPage /></RequirePermission> },
       { path: "owner/employees", element: <RequirePermission permission={OWNER_PERMISSIONS.employees}><OwnerEmployeesPage /></RequirePermission> },

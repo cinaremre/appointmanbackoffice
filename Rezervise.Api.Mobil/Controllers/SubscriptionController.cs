@@ -1,13 +1,19 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Subscriptions.Commands.AssignSubscription;
+using Rezervise.Application.Features.Subscriptions.Commands.CancelFeatureAddOn;
 using Rezervise.Application.Features.Subscriptions.Commands.CancelMySubscription;
+using Rezervise.Application.Features.Subscriptions.Commands.ChangeAddOnQuantity;
 using Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscriptionPlan;
 using Rezervise.Application.Features.Subscriptions.Commands.CreatePlan;
 using Rezervise.Application.Features.Subscriptions.Commands.GrantFeatureOverride;
+using Rezervise.Application.Features.Subscriptions.Commands.PurchaseFeatureAddOn;
 using Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscription;
 using Rezervise.Application.Features.Subscriptions.Commands.RequestSubscriptionRefund;
+using Rezervise.Application.Features.Subscriptions.Commands.RevertAddOnCancellation;
+using Rezervise.Application.Features.Subscriptions.Queries.GetAddOnCatalog;
 using Rezervise.Application.Features.Subscriptions.Queries.GetAvailableSubscriptionPlans;
+using Rezervise.Application.Features.Subscriptions.Queries.GetMyAddOns;
 using Rezervise.Application.Features.Subscriptions.Queries.GetMySubscription;
 using Rezervise.Application.Features.Subscriptions.Queries.GetMySubscriptionPayments;
 using Rezervise.Domain.Enums;
@@ -24,6 +30,7 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Route("api/v2/[controller]")]
     [Authorize]
     public class SubscriptionController : ControllerBase
     {
@@ -132,6 +139,108 @@ namespace Rezervise.Api.Controllers
             return result.IsSuccess ? Ok(result) : ErrorResult(result);
         }
 
+        /// <summary>İşletmenin eklentileri (aktif, planlanan, plan tarafından kapsanan).</summary>
+        [HttpGet("addons")]
+        [ProducesResponseType(typeof(Result<IReadOnlyList<AddOnDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetAddOns(
+            [FromQuery] Guid businessId,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(
+                new GetMyAddOnsQuery { BusinessId = businessId }, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Satın alınabilir eklenti kataloğu ve fiyatları.</summary>
+        [HttpGet("addons/catalog")]
+        [ProducesResponseType(typeof(Result<IReadOnlyList<AddOnCatalogItemDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetAddOnCatalog(
+            [FromQuery] Guid businessId,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(
+                new GetAddOnCatalogQuery { BusinessId = businessId }, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Eklenti satın alır; dönem sonu mevcut abonelik dönemiyle hizalanır.</summary>
+        [HttpPost("addons")]
+        [ProducesResponseType(typeof(Result<PurchaseFeatureAddOnResultDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> PurchaseAddOn(
+            [FromBody] PurchaseFeatureAddOnCommand command,
+            CancellationToken cancellationToken)
+        {
+            command.IdempotencyKey = HttpContext?.Request.Headers["Idempotency-Key"].ToString();
+            var result = await _mediator.Send(command, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Eklentiyi dönem sonunda iptal edilecek şekilde işaretler.</summary>
+        [HttpDelete("addons/{id:guid}")]
+        [ProducesResponseType(typeof(Result<CancelFeatureAddOnResultDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> CancelAddOn(
+            Guid id,
+            [FromQuery] Guid businessId,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new CancelFeatureAddOnCommand
+            {
+                BusinessId = businessId,
+                AddOnId = id,
+                Immediate = false
+            }, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Dönem sonu için planlanan eklenti iptalini geri alır.</summary>
+        [HttpPost("addons/{id:guid}/revert-cancel")]
+        [ProducesResponseType(typeof(Result<AddOnDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> RevertCancelAddOn(
+            Guid id,
+            [FromQuery] Guid businessId,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new RevertAddOnCancellationCommand
+            {
+                BusinessId = businessId,
+                AddOnId = id
+            }, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
+        /// <summary>Metered (mesaj kredili) eklentinin adedini günceller.</summary>
+        [HttpPut("addons/{id:guid}/quantity")]
+        [ProducesResponseType(typeof(Result<AddOnDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> ChangeAddOnQuantity(
+            Guid id,
+            [FromQuery] Guid businessId,
+            [FromBody] ChangeAddOnQuantityRequest body,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new ChangeAddOnQuantityCommand
+            {
+                BusinessId = businessId,
+                AddOnId = id,
+                Quantity = body.Quantity
+            }, cancellationToken);
+
+            return result.IsSuccess ? Ok(result) : ErrorResult(result);
+        }
+
         // ===== Mobil: platform yöneticisi (mevcut akışlar) =====
 
         /// <summary>
@@ -197,7 +306,11 @@ namespace Rezervise.Api.Controllers
             {
                 "PROVIDER_NOT_CONFIGURED" or "PRICE_PERIOD_OVERLAP" or "CONFLICT"
                     or "EMPLOYEE_LIMIT_EXCEEDED" or "EMPLOYEE_REACTIVATION_NOT_ALLOWED"
-                    or "PLAN_EMPLOYEE_LIMIT_EXCEEDED" => StatusCodes.Status409Conflict,
+                    or "PLAN_EMPLOYEE_LIMIT_EXCEEDED"
+                    or "FEATURE_QUOTA_EXCEEDED" or "ADDON_ALREADY_ACTIVE"
+                    or "ADDON_CANCEL_SCHEDULED" or "PLAN_CHANGE_BLOCKED" => StatusCodes.Status409Conflict,
+                "FEATURE_NOT_ENABLED" or "FEATURE_NOT_IN_PLAN" => StatusCodes.Status403Forbidden,
+                "ADDON_NOT_AVAILABLE" or "FEATURE_CORE_IMMUTABLE" => StatusCodes.Status400BadRequest,
                 "SUBSCRIPTION_NOT_FOUND" or "NOT_FOUND" => StatusCodes.Status404NotFound,
                 "FORBIDDEN" => StatusCodes.Status403Forbidden,
                 "UNAUTHORIZED" => StatusCodes.Status401Unauthorized,
@@ -207,5 +320,11 @@ namespace Rezervise.Api.Controllers
 
             return StatusCode(status, result);
         }
+    }
+
+    /// <summary>Eklenti adet güncelleme gövdesi.</summary>
+    public class ChangeAddOnQuantityRequest
+    {
+        public int Quantity { get; set; }
     }
 }

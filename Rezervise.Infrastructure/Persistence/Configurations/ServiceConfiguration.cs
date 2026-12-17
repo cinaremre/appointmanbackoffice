@@ -9,6 +9,7 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
         public override void Configure(EntityTypeBuilder<Service> builder)
         {
             base.Configure(builder);
+            builder.Property(x => x.GroupCapacity).HasDefaultValue(1);
 
             builder.ToTable("Services");
 

@@ -16,6 +16,8 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             base.Configure(builder);
 
             builder.ToTable("CommissionAccruals");
+            builder.HasIndex(x => new { x.BusinessId, x.AppointmentId }).IsUnique()
+                .HasFilter("[AppointmentId] IS NOT NULL AND [IsDeleted] = 0 AND [Status] <> 2");
 
             builder.Property(x => x.BusinessId)
                 .IsRequired();

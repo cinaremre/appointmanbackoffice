@@ -27,14 +27,22 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Queries.GetAdminFea
                     cancellationToken);
 
                 var result = definitions
-                    .OrderBy(d => d.Code, StringComparer.Ordinal)
+                    .OrderBy(d => d.SortOrder)
+                    .ThenBy(d => d.Code, StringComparer.Ordinal)
                     .Select(d => new AdminFeatureDefinitionDto
                     {
                         Id = d.Id,
                         Code = d.Code,
                         Name = d.Name,
                         Description = d.Description,
-                        IsActive = d.IsActive
+                        IsActive = d.IsActive,
+                        Kind = d.Kind,
+                        Unit = d.Unit,
+                        IsConfigurable = d.IsConfigurable,
+                        DefaultQuota = d.DefaultQuota,
+                        SortOrder = d.SortOrder,
+                        Icon = d.Icon,
+                        GroupName = d.GroupName
                     })
                     .ToList();
 

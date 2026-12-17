@@ -53,6 +53,7 @@ namespace Rezervise.Application.Features.Owner.Finance.Queries.GetMySales
                 // 3. Filtre: işletme ve tarih aralığı (her ikisi de dahil).
                 var sales = await _saleRepository.FindAsync(
                     s => s.BusinessId == businessId
+                        && (request.AppointmentId == null || s.AppointmentId == request.AppointmentId)
                         && !s.IsDeleted
                         && (fromDate == null || s.SoldAt >= fromDate)
                         && (toDate == null || s.SoldAt <= toDate),
@@ -68,6 +69,7 @@ namespace Rezervise.Application.Features.Owner.Finance.Queries.GetMySales
                     .Select(s => new OwnerSaleDto
                     {
                         Id = s.Id,
+                        AppointmentId = s.AppointmentId,
                         SoldAt = s.SoldAt,
                         GrandTotal = s.GrandTotal,
                         Currency = s.Currency,

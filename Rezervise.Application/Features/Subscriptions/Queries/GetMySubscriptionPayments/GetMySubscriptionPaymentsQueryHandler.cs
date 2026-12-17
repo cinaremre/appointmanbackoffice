@@ -27,15 +27,18 @@ namespace Rezervise.Application.Features.Subscriptions.Queries.GetMySubscription
         private readonly IRepository<Business> _businessRepository;
         private readonly IRepository<SubscriptionPayment> _paymentRepository;
         private readonly ICurrentUserService _currentUser;
+        private readonly IRepository<SubscriptionPaymentLine>? _paymentLineRepository;
 
         public GetMySubscriptionPaymentsQueryHandler(
             IRepository<Business> businessRepository,
             IRepository<SubscriptionPayment> paymentRepository,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IRepository<SubscriptionPaymentLine>? paymentLineRepository = null)
         {
             _businessRepository = businessRepository;
             _paymentRepository = paymentRepository;
             _currentUser = currentUser;
+            _paymentLineRepository = paymentLineRepository;
         }
 
         public async Task<Result<AdminPagedResult<SubscriptionPaymentDto>>> Handle(
@@ -69,10 +72,29 @@ namespace Rezervise.Application.Features.Subscriptions.Queries.GetMySubscription
                     .ThenBy(p => p.Id)
                     .ToList();
 
-                var items = ordered
+                var pageItems = ordered
                     .Skip((page - 1) * pageSize)
                     .Take(pageSize)
-                    .Select(SubscriptionMapping.ToPayment)
+                    .ToList();
+
+                var linesByPayment = new Dictionary<Guid, List<SubscriptionPaymentLine>>();
+
+                if (_paymentLineRepository is not null && pageItems.Count > 0)
+                {
+                    var paymentIds = pageItems.Select(p => p.Id).ToHashSet();
+                    var allLines = await _paymentLineRepository.FindAsync(
+                        l => paymentIds.Contains(l.PaymentId) && !l.IsDeleted,
+                        cancellationToken);
+
+                    linesByPayment = allLines
+                        .GroupBy(l => l.PaymentId)
+                        .ToDictionary(g => g.Key, g => g.OrderBy(l => l.CreatedAt).ToList());
+                }
+
+                var items = pageItems
+                    .Select(p => SubscriptionMapping.ToPayment(
+                        p,
+                        linesByPayment.TryGetValue(p.Id, out var lines) ? lines : null))
                     .ToList();
 
                 return Result<AdminPagedResult<SubscriptionPaymentDto>>.Success(

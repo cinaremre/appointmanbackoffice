@@ -36,6 +36,10 @@ const BASE_URL = "/api/v1/admin";
 
 function readProblem(body: unknown, status: number): ProblemDetails {
   if (body && typeof body === "object") {
+    if ("error" in body && body.error && typeof body.error === "object" &&
+        "message" in body.error && typeof body.error.message === "string") {
+      return { ...body, status, title: body.error.message, detail: body.error.message };
+    }
     return body as ProblemDetails;
   }
   return { status, title: "Bilinmeyen hata." };
@@ -117,6 +121,10 @@ export interface PaginationLike {
 export async function postItem<T>(path: string, body?: unknown): Promise<T | null> {
   const envelope = await request<T>(path, { method: "POST", body });
   return envelope.data;
+}
+
+export async function putItem<T>(path: string, body: unknown): Promise<T | null> {
+  return (await request<T>(path, { method: "PUT", body })).data;
 }
 
 export async function patchItem<T>(path: string, body?: unknown): Promise<T | null> {

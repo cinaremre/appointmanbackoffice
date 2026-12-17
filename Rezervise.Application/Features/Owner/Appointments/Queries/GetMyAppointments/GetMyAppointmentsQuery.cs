@@ -35,6 +35,12 @@ namespace Rezervise.Application.Features.Owner.Appointments.Queries.GetMyAppoint
     {
         public Guid Id { get; init; }
 
+        public Guid? SeriesId { get; init; }
+        public string? GuestName { get; init; }
+        public Guid[] ResourceIds { get; set; } = Array.Empty<Guid>();
+        public int GroupSize { get; init; }
+        public decimal? FinalPrice { get; init; }
+        public string? Currency { get; init; }
         public Guid? UserId { get; init; }
 
         public Guid EmployeeId { get; init; }

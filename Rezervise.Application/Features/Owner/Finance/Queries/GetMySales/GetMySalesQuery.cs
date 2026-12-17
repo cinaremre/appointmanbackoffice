@@ -12,6 +12,7 @@ namespace Rezervise.Application.Features.Owner.Finance.Queries.GetMySales
     public class GetMySalesQuery : IRequest<Result<OwnerSalesListDto>>
     {
         public Guid BusinessId { get; set; }
+        public Guid? AppointmentId { get; set; }
 
         /// <summary>Satış tarihi alt sınırı (UTC, dahil).</summary>
         public DateTime? FromDate { get; set; }
@@ -45,6 +46,7 @@ namespace Rezervise.Application.Features.Owner.Finance.Queries.GetMySales
     public class OwnerSaleDto
     {
         public Guid Id { get; init; }
+        public Guid? AppointmentId { get; init; }
 
         public DateTime SoldAt { get; init; }
 

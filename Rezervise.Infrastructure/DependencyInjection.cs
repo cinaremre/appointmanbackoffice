@@ -37,6 +37,7 @@ namespace Rezervise.Infrastructure
             services.AddScoped<IWorkflowAuditSink, LoggingWorkflowAuditSink>();
             // Özellik erişimi: override > abonelik planı > varsayılan (Modül 14)
             services.AddScoped<IFeatureAccessService, FeatureAccessService>();
+            services.AddScoped<Rezervise.Application.Features.Capacity.IReportFacts, ReportFacts>();
 
             // Abonelik fiyat/KDV/dönem/trial/iade kurallarının tek kaynağı.
             services.AddScoped<ISubscriptionPricingService, SubscriptionPricingService>();

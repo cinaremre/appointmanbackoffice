@@ -1,3 +1,5 @@
+using Rezervise.Api.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Inventory.Commands.ConsumeServiceMaterials;
@@ -17,6 +19,7 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [RequireFeature(FeatureCodes.StockManagement)]
     [Authorize]
     public class ProductController : ControllerBase
     {

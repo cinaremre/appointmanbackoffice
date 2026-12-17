@@ -1,3 +1,5 @@
+using Rezervise.Api.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Waitlist.Commands.AcceptWaitlistOffer;
@@ -16,9 +18,17 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Route("api/v2/[controller]")]
     [Authorize]
     public class WaitlistController : ControllerBase
     {
+        /// <summary>Teklifi tek kez kabul eder ve randevuyu oluşturur.</summary>
+        [HttpPost("offers/{id:guid}/accept")]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(403)]
+        [ProducesResponseType(409)]
+        public Task<IActionResult> AcceptById(Guid id) => Accept(new AcceptWaitlistOfferCommand { OfferId = id });
+
         private readonly IMediator _mediator;
         private readonly ICurrentUserService _currentUser;
 
@@ -49,6 +59,7 @@ namespace Rezervise.Api.Controllers
         /// </summary>
         /// <param name="command">Kayıt bilgileri</param>
         /// <returns>Oluşturulan kaydın ID'si</returns>
+        [HttpPost("entries")]
         [HttpPost("join")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status400BadRequest)]
@@ -62,7 +73,7 @@ namespace Rezervise.Api.Controllers
             if (result.IsSuccess)
                 return Ok(result);
 
-            return BadRequest(result);
+            return StatusCode(result.Error?.Code switch { "FORBIDDEN" => 403, "CONFLICT" => 409, "NOT_FOUND" => 404, _ => 400 }, result);
         }
 
         /// <summary>
@@ -84,7 +95,7 @@ namespace Rezervise.Api.Controllers
             if (result.IsSuccess)
                 return Ok(result);
 
-            return BadRequest(result);
+            return StatusCode(result.Error?.Code switch { "FORBIDDEN" => 403, "CONFLICT" => 409, "NOT_FOUND" => 404, _ => 400 }, result);
         }
 
         /// <summary>
@@ -106,7 +117,7 @@ namespace Rezervise.Api.Controllers
             if (result.IsSuccess)
                 return Ok(result);
 
-            return BadRequest(result);
+            return StatusCode(result.Error?.Code switch { "FORBIDDEN" => 403, "CONFLICT" => 409, "NOT_FOUND" => 404, _ => 400 }, result);
         }
 
         /// <summary>
@@ -128,7 +139,7 @@ namespace Rezervise.Api.Controllers
             if (result.IsSuccess)
                 return Ok(result);
 
-            return BadRequest(result);
+            return StatusCode(result.Error?.Code switch { "FORBIDDEN" => 403, "CONFLICT" => 409, "NOT_FOUND" => 404, _ => 400 }, result);
         }
     }
 }

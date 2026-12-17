@@ -14,6 +14,9 @@ namespace Rezervise.Domain.Enums
         Marketing = 1,
 
         /// <summary>Ölçüm ve analiz amaçlı mesajlar.</summary>
-        Analytics = 2
+        Analytics = 2,
+
+        /// <summary>Müşterinin kendi hesabından verdiği otomatik yeniden randevu izni.</summary>
+        AutomaticRebooking = 3
     }
 }

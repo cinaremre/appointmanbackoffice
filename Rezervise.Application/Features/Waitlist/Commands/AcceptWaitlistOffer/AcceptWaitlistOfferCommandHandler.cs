@@ -16,6 +16,7 @@ namespace Rezervise.Application.Features.Waitlist.Commands.AcceptWaitlistOffer
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUserService _currentUser;
+        private readonly ISender? _sender;
         private readonly IDateTimeService _dateTime;
 
         public AcceptWaitlistOfferCommandHandler(
@@ -24,7 +25,7 @@ namespace Rezervise.Application.Features.Waitlist.Commands.AcceptWaitlistOffer
             IRepository<Appointment> appointmentRepository,
             IUnitOfWork unitOfWork,
             ICurrentUserService currentUser,
-            IDateTimeService dateTime)
+            IDateTimeService dateTime, ISender? sender = null)
         {
             _waitlistOfferRepository = waitlistOfferRepository;
             _waitlistEntryRepository = waitlistEntryRepository;
@@ -32,6 +33,7 @@ namespace Rezervise.Application.Features.Waitlist.Commands.AcceptWaitlistOffer
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
             _dateTime = dateTime;
+            _sender = sender;
         }
 
         public async Task<Result<Guid>> Handle(AcceptWaitlistOfferCommand request, CancellationToken cancellationToken)
@@ -54,6 +56,35 @@ namespace Rezervise.Application.Features.Waitlist.Commands.AcceptWaitlistOffer
                 // 3. Teklifi kabul et (domain kuralı: yalnız Pending ve süresi
                 //    henüz dolmamış teklifler kabul edilir).
                 var now = _dateTime.UtcNow;
+                if (offer.BusinessId != entry.BusinessId || offer.IsDeleted || entry.IsDeleted)
+                    return Result<Guid>.Failure(Error.Forbidden());
+                if (offer.Status == EnumWaitlistOfferStatus.Accepted)
+                    return Result<Guid>.Success(offer.Id);
+                if (_sender is not null)
+                {
+                    if (offer.Status != EnumWaitlistOfferStatus.Pending || offer.ExpiresAt <= now ||
+                        entry.Status != EnumWaitlistEntryStatus.Active)
+                        return Result<Guid>.Failure(Error.Conflict("Teklif artık geçerli değil."));
+                    var employee = offer.EmployeeId ?? entry.PreferredEmployeeId;
+                    var eligible = await _unitOfWork.Repository<EmployeeService>().FindAsync(x =>
+                        x.ServiceId == entry.ServiceId && x.IsActive && !x.IsDeleted &&
+                        (!employee.HasValue || x.EmployeeId == employee), cancellationToken);
+                    var ids = eligible.Select(x => x.EmployeeId).ToArray();
+                    var staff = await _unitOfWork.Repository<Employee>().FindAsync(x => x.BusinessId == entry.BusinessId
+                        && ids.Contains(x.Id) && !x.IsDeleted && x.IsActive && x.IsAvailableForBooking, cancellationToken);
+                    foreach (var candidate in staff.OrderBy(x => x.DisplayOrder))
+                    {
+                        var result = await _sender.Send(new Appointments.Commands.CreateAppointment.CreateAppointmentCommand
+                        {
+                            BusinessId = entry.BusinessId, ServiceId = entry.ServiceId, EmployeeId = candidate.Id,
+                            AppointmentDate = offer.SlotStart, UserId = entry.CustomerId, RequesterId = entry.CustomerId,
+                            WaitlistOfferId = offer.Id
+                        }, cancellationToken);
+                        if (result.IsSuccess) return Result<Guid>.Success(offer.Id);
+                        if (result.Error!.Code != "CONFLICT") return result;
+                    }
+                    return Result<Guid>.Failure(Error.Conflict("Uygun çalışan bulunamadı."));
+                }
                 offer.Accept(now);
 
                 // 4. Atomik yeniden kontrol (doküman 10.6): kabul anında slot

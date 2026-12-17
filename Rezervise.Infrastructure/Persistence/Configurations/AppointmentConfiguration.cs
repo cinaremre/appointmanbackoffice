@@ -12,6 +12,11 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             base.Configure(builder);
 
             builder.ToTable("Appointments");
+            builder.Property(x => x.GroupSize).HasDefaultValue(1);
+            builder.Property(x => x.ServicePrice).HasPrecision(18,2);
+            builder.Property(x => x.FinalPrice).HasPrecision(18,2);
+            builder.Property(x => x.DiscountAmount).HasPrecision(18,2);
+            builder.Property(x => x.Currency).HasMaxLength(3);
 
             builder.Property(x => x.AppointmentDate)
                 .IsRequired();
@@ -112,7 +117,7 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
             // yakalamaz -> asıl koruma uygulama tarafındaki aralık kilididir.
             builder.HasIndex(x => new { x.EmployeeId, x.AppointmentDate })
                 .IsUnique()
-                .HasFilter("[Status] <> 3 AND [IsDeleted] = 0")
+                .HasFilter("[Status] <> 3 AND [Status] <> 4 AND [IsDeleted] = 0 AND [IsGroupSession] = 0")
                 .HasDatabaseName("UX_Appointments_EmployeeId_AppointmentDate_Active");
 
             // Çakışma sorgusu (EmployeeId + aralık) için yardımcı index.

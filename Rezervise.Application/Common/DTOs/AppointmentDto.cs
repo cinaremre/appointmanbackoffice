@@ -7,6 +7,14 @@ namespace Rezervise.Application.Common.DTOs
         public Guid BusinessId { get; set; }
         public Guid ServiceId { get; set; }
         public Guid EmployeeId { get; set; }
+        public decimal? ServicePrice { get; set; }
+        public decimal? DiscountAmount { get; set; }
+        public decimal? FinalPrice { get; set; }
+        public string? Currency { get; set; }
+        public Guid? PriceRuleId { get; set; }
+        public Guid? SeriesId { get; set; }
+        public Guid[] ResourceIds { get; set; } = Array.Empty<Guid>();
+        public int GroupSize { get; set; } = 1;
         public DateTime AppointmentDate { get; set; }
         public DateTime? EndTime { get; set; }
         public string Status { get; set; }

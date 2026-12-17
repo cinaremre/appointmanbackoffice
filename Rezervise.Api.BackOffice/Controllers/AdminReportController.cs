@@ -1,5 +1,6 @@
 using Rezervise.Application.Common.Authorization;
 using Rezervise.Application.Features.Admin.Reports.Queries.GetFeatureAdoption;
+using Rezervise.Application.Features.Admin.Reports.Queries.GetFeatureRevenue;
 using Rezervise.Application.Features.Admin.Reports.Queries.GetPlatformOverview;
 using Rezervise.Application.Features.Admin.Reports.Queries.GetSubscriptionRevenue;
 using Rezervise.BackOffice.Api.Common;
@@ -54,6 +55,20 @@ namespace Rezervise.BackOffice.Api.Controllers
         }
 
         /// <summary>Özellik benimseme: kod bazında açık işletme sayıları.</summary>
+        /// <summary>Eklenti geliri: özellik bazında MRR, aktif işletme ve kullanım.</summary>
+        [HttpGet("feature-revenue")]
+        [Authorize(Policy = AdminPermissions.ReportRead)]
+        public async Task<IActionResult> GetFeatureRevenue(CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetFeatureRevenueQuery(), cancellationToken);
+
+            var failure = AdminFailureResult.FailureOrNull(result);
+            if (failure is not null)
+                return failure;
+
+            return OkEnvelope(result.Value!);
+        }
+
         [HttpGet("feature-adoption")]
         [Authorize(Policy = AdminPermissions.ReportRead)]
         public async Task<IActionResult> GetFeatureAdoption(CancellationToken cancellationToken)

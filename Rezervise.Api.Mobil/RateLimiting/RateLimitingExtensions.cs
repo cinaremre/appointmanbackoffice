@@ -67,7 +67,14 @@ namespace Rezervise.Api.RateLimiting
                         return RateLimitPartition.GetNoLimiter("metrics");
 
                     var isAuthenticationRequest = httpContext.Request.Path
-                        .StartsWithSegments(AuthenticationPathPrefix, StringComparison.OrdinalIgnoreCase);
+                        .StartsWithSegments(AuthenticationPathPrefix, StringComparison.OrdinalIgnoreCase)
+                        || httpContext.Request.Path.StartsWithSegments("/rebook")
+                        || httpContext.Request.Path.StartsWithSegments("/confirm")
+                        || httpContext.Request.Path.StartsWithSegments("/cancel")
+                        || httpContext.Request.Path.Value?.EndsWith("/test-send", StringComparison.OrdinalIgnoreCase) == true
+                        || httpContext.Request.Path.Value?.EndsWith("/confirm", StringComparison.OrdinalIgnoreCase) == true
+                        || httpContext.Request.Path.Value?.EndsWith("/decline", StringComparison.OrdinalIgnoreCase) == true
+                        || httpContext.Request.Path.Value?.EndsWith("/search", StringComparison.OrdinalIgnoreCase) == true;
 
                     var permitLimit = isAuthenticationRequest
                         ? settings.AuthPermitLimit

@@ -112,6 +112,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 // Health endpoint: orkestrasyon ve izleme için (doküman 20.2). DB erişilemezse
 // 503 döner ve istemciye sabit mesaj verilir.
 builder.Services.AddHealthChecks()
+    .AddCheck<Rezervise.Api.Shared.CapacityHealth>("capacity", tags: new[] { "capacity" })
     .AddDbContextCheck<AppDbContext>("database");
 
 // ===== Rate limiting: backoffice ayrı pencere =====
@@ -159,9 +160,12 @@ builder.Services.AddCors(options =>
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddSwaggerGen();
+    builder.Services.AddSwaggerGen(o => o.OperationFilter<Rezervise.Api.Shared.CapacityOperationFilter>());
 }
 
+builder.Services.AddHttpClient<Rezervise.Application.Features.Capacity.IMessageSender, Rezervise.Api.Shared.ChannelSender>(client =>
+    client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<Rezervise.Application.Features.Capacity.Messaging>();
 var app = builder.Build();
 
 // ===== Pipeline =====
@@ -187,8 +191,14 @@ app.UseAuthorization();
 
 // Health endpoint: orkestrasyon ve izleme için (doküman 20.2). DB erişilemezse
 // 503 döner ve istemciye istemcinin doğrudan gösterebileceği mesaj taşınır.
+app.MapHealthChecks("/health/capacity", new HealthCheckOptions
+{
+    Predicate = entry => entry.Tags.Contains("capacity")
+}).RequireAuthorization();
+
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
+    Predicate = entry => !entry.Tags.Contains("capacity"),
     ResponseWriter = static async (context, report) =>
     {
         context.Response.ContentType = "application/json";

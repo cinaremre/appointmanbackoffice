@@ -1,3 +1,5 @@
+using Rezervise.Api.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Imports.Commands.CreateImportJob;
@@ -15,6 +17,7 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [RequireFeature(FeatureCodes.DataImport)]
     [Authorize]
     public class ImportController : ControllerBase
     {

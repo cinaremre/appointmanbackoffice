@@ -209,6 +209,30 @@ namespace Rezervise.Infrastructure.Services
             return FallbackTrialDays;
         }
 
+        public PriceBreakdown CalculateTotals(
+            IEnumerable<PriceBreakdown> lines,
+            string currency = Money.DefaultCurrency)
+        {
+            var list = lines?.ToList() ?? new List<PriceBreakdown>();
+
+            if (list.Count == 0)
+                return new PriceBreakdown(0m, 0m, 0m, 0m, NormalizeCurrency(currency));
+
+            var net = Money.Round(list.Sum(l => l.NetAmount));
+            var vat = Money.Round(list.Sum(l => l.VatAmount));
+            var gross = Money.Round(list.Sum(l => l.GrossAmount));
+            var effectiveVatRate = net > 0
+                ? Math.Round(vat / net * 100m, 2, MidpointRounding.AwayFromZero)
+                : list[0].VatRate;
+
+            return new PriceBreakdown(
+                net,
+                effectiveVatRate,
+                vat,
+                gross,
+                NormalizeCurrency(list[0].Currency));
+        }
+
         public async Task<EmployeeLimitInfo?> GetEmployeeLimitAsync(
             Guid businessId,
             DateTime atUtc,

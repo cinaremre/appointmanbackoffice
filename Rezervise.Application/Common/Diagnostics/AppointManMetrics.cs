@@ -25,6 +25,12 @@ namespace Rezervise.Application.Common.Diagnostics
         private const string OutcomeTag = "outcome";
 
         private readonly Meter _meter;
+        private readonly Counter<long> _featureDenials;
+        private readonly Counter<long> _quota;
+        private readonly Counter<long> _messages;
+        public void RecordFeatureDenial() => _featureDenials.Add(1);
+        public void RecordQuota(int quantity) => _quota.Add(quantity);
+        public void RecordMessage(bool accepted) => _messages.Add(1, new KeyValuePair<string, object?>("outcome",accepted?"accepted":"failed"));
 
         private readonly Counter<long> _appointmentsCreated;
         private readonly Counter<long> _appointmentsConfirmed;
@@ -42,6 +48,9 @@ namespace Rezervise.Application.Common.Diagnostics
         public RezerviseMetrics()
         {
             _meter = new Meter(MeterName, MeterVersion);
+            _featureDenials = _meter.CreateCounter<long>("Rezervise.features.denied");
+            _quota = _meter.CreateCounter<long>("Rezervise.features.quota");
+            _messages = _meter.CreateCounter<long>("Rezervise.messaging.deliveries");
 
             _appointmentsCreated = _meter.CreateCounter<long>(
                 "Rezervise.appointments.created",

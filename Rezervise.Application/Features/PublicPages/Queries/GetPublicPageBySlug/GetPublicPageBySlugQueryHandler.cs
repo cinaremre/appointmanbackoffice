@@ -13,6 +13,8 @@ namespace Rezervise.Application.Features.PublicPages.Queries.GetPublicPageBySlug
     /// </summary>
     public class GetPublicPageBySlugQueryHandler : IRequestHandler<GetPublicPageBySlugQuery, Result<PublicPageDto>>
     {
+        private readonly IUnitOfWork? _db;
+        private readonly Rezervise.Application.Features.Capacity.PublicAvailability? _availability;
         private readonly IRepository<BusinessPublicPage> _pageRepository;
         private readonly IRepository<Business> _businessRepository;
         private readonly IRepository<Service> _serviceRepository;
@@ -20,8 +22,11 @@ namespace Rezervise.Application.Features.PublicPages.Queries.GetPublicPageBySlug
         public GetPublicPageBySlugQueryHandler(
             IRepository<BusinessPublicPage> pageRepository,
             IRepository<Business> businessRepository,
-            IRepository<Service> serviceRepository)
+            IRepository<Service> serviceRepository, IUnitOfWork? db = null,
+            Rezervise.Application.Features.Capacity.PublicAvailability? availability = null)
         {
+            _db = db;
+            _availability = availability;
             _pageRepository = pageRepository;
             _businessRepository = businessRepository;
             _serviceRepository = serviceRepository;
@@ -70,6 +75,17 @@ namespace Rezervise.Application.Features.PublicPages.Queries.GetPublicPageBySlug
                     }).ToList()
                 };
 
+                if (_availability != null)
+                    dto.NextAvailableAt = await _availability.First(business.Id,services,7,cancellationToken);
+                if (_db != null)
+                {
+                    var reviews = (await _db.Repository<Review>().FindAsync(r => r.BusinessId == business.Id && !r.IsDeleted && r.IsVisible,cancellationToken))
+                        .OrderByDescending(r => r.ReviewDate).Take(20).ToArray();
+                    var ids = reviews.Select(x=>x.Id).ToArray();
+                    var replies = await _db.Repository<ReviewReply>().FindAsync(x=>x.BusinessId==business.Id && ids.Contains(x.ReviewId) && !x.IsDeleted,cancellationToken);
+                    dto.Reviews = reviews.Select(r=>new PublicReview(r.Rating,r.Comment,r.ReviewDate,
+                        replies.FirstOrDefault(x=>x.ReviewId==r.Id)?.Text)).ToList();
+                }
                 return Result<PublicPageDto>.Success(dto);
             }
             catch (Exception ex)

@@ -1,3 +1,5 @@
+using Rezervise.Api.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Packages.Commands.ConsumePackageSession;
@@ -18,6 +20,7 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [RequireFeature(FeatureCodes.ServicePackages)]
     [Authorize]
     public class PackageController : ControllerBase
     {

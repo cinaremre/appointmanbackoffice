@@ -37,4 +37,7 @@
     <ProjectReference Include="..\Rezervise.Infrastructure\Rezervise.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Rezervise.Api.Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

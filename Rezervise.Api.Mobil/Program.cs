@@ -64,6 +64,7 @@ builder.Services.AddHostedService<PushBackgroundService>();
 
 // Zaman tabanlı randevu akışları: hatırlatıcı, otomatik tamamlama ve no-show.
 builder.Services.AddHostedService<AppointmentWorkflowBackgroundService>();
+builder.Services.AddHostedService<WaitlistOfferExpiryBackgroundService>();
 
 // Telefon doğrulama (OTP) hatti: sağlayıcı bağlanana kadar log tabanlı SMS taşıması.
 builder.Services.AddSmsInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
@@ -188,6 +189,7 @@ builder.Services.AddCors(options =>
 // Sağlık kontrolü: DB bağlantısı gerçekten sınanır. DB erişilemediğinde
 // health ucu 503 döner ve istemciye sabit, anlaşılır mesaj verilir.
 builder.Services.AddHealthChecks()
+    .AddCheck<Rezervise.Api.Shared.CapacityHealth>("capacity", tags: new[] { "capacity" })
     .AddDbContextCheck<AppDbContext>("database", tags: new[] { "ready" });
 
 builder.Services.AddControllers(options =>
@@ -209,6 +211,7 @@ builder.Services.AddControllers(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    options.OperationFilter<Rezervise.Api.Shared.CapacityOperationFilter>();
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Rezervise API", Version = "v1" });
 
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -227,6 +230,9 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddHttpClient<Rezervise.Application.Features.Capacity.IMessageSender, Rezervise.Api.Shared.ChannelSender>(client =>
+    client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<Rezervise.Application.Features.Capacity.Messaging>();
 var app = builder.Build();
 
 // Swagger varsayılan olarak yalnızca Development'ta açıktır. Test gibi diğer
@@ -282,8 +288,14 @@ app.MapControllers();
 
 // Sağlık ucu: kimlik doğrulama gerektirmez. DB erişilemezse 503 döner ve
 // gövdede istemcinin doğrudan gösterebileceği mesaj taşınır.
+app.MapHealthChecks("/health/capacity", new HealthCheckOptions
+{
+    Predicate = entry => entry.Tags.Contains("capacity")
+}).RequireAuthorization();
+
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
+    Predicate = entry => !entry.Tags.Contains("capacity"),
     ResponseWriter = static async (context, report) =>
     {
         context.Response.ContentType = "application/json";

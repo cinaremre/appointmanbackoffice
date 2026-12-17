@@ -8,6 +8,32 @@ namespace Rezervise.Domain.Entities
 {
     public class Appointment : BaseEntity
     {
+        public decimal? ServicePrice { get; private set; }
+        public decimal? DiscountAmount { get; private set; }
+        public decimal? FinalPrice { get; private set; }
+        public string? Currency { get; private set; }
+        public Guid? PriceRuleId { get; private set; }
+        public Guid? SeriesId { get; private set; }
+        public ICollection<AppointmentResource> ResourceAssignments { get; } = new List<AppointmentResource>();
+        public bool IsGroupSession { get; private set; }
+        public void MarkGroupSession() => IsGroupSession = true;
+        public int GroupSize { get; private set; } = 1;
+        public DateTime? ConfirmedAt { get; private set; }
+        public bool HasSnapshot { get; private set; }
+
+        public void Snapshot(decimal? price, string? currency, int size, PriceRule? rule, Guid? seriesId)
+        {
+            if (HasSnapshot || size < 1 || price < 0) throw new DomainException("Geçersiz randevu fiyatı.");
+            GroupSize = size;
+            SeriesId = seriesId;
+            ServicePrice = price;
+            Currency = currency;
+            PriceRuleId = rule?.Id;
+            DiscountAmount = price.HasValue ? (rule?.Discount(price.Value) ?? 0) * size : null;
+            FinalPrice = price * size - DiscountAmount;
+            HasSnapshot = true;
+        }
+
         public DateTime AppointmentDate { get; private set; }
         public DateTime? EndTime { get; private set; }
         public EnumAppointmentStatus Status { get; private set; }
@@ -279,6 +305,7 @@ namespace Rezervise.Domain.Entities
 
             var oldStatus = Status;
             Status = EnumAppointmentStatus.Confirmed;
+            ConfirmedAt = currentTime;
             UpdatedAt = currentTime;
 
             AddHistory(oldStatus, Status, confirmedBy, "Randevu onaylandı", currentTime);
@@ -352,6 +379,9 @@ namespace Rezervise.Domain.Entities
             var oldDate = AppointmentDate;
 
             SetAppointmentDate(newDate, currentTime);
+            ConfirmedAt = null;
+            IsReminderSent = false;
+            ReminderSentAt = null;
             Status = EnumAppointmentStatus.Pending;
             UpdatedAt = currentTime;
 

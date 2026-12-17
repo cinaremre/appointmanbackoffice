@@ -1,3 +1,5 @@
+using Rezervise.Api.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Reengagement.Commands.CreateReengagementRule;
 using Rezervise.Application.Features.Reengagement.Commands.MarkReengagementNotified;
@@ -13,6 +15,8 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Route("api/v2/[controller]")]
+    [RequireFeature(FeatureCodes.ReengagementAutomation)]
     [Authorize]
     public class ReengagementController : ControllerBase
     {
@@ -46,10 +50,15 @@ namespace Rezervise.Api.Controllers
         /// </summary>
         /// <param name="businessId">İşletme ID'si</param>
         /// <returns>Aday listesi</returns>
+        [HttpGet("suggestions")]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(403)]
+        public Task<IActionResult> Suggestions([FromQuery] Guid businessId) => GetCandidates(businessId);
+
         [HttpGet("candidates/{businessId}")]
         [ProducesResponseType(typeof(Result<List<ReengagementCandidateDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<List<ReengagementCandidateDto>>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetCandidates(Guid businessId)
+        public async Task<IActionResult> GetCandidates([FromRoute] Guid businessId)
         {
             var query = new GetReengagementCandidatesQuery { BusinessId = businessId };
 

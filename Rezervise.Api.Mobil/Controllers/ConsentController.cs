@@ -14,6 +14,7 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Route("api/v2/[controller]")]
     [Authorize]
     public class ConsentController : ControllerBase
     {

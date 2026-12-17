@@ -237,6 +237,8 @@ namespace Rezervise.Api.Controllers
         /// <param name="pageSize">Sayfa boyutu (varsayılan: 20).</param>
         /// <returns>Eşleşen işletme listesi.</returns>
         [HttpGet("search")]
+        [HttpGet("/api/businesses/search")]
+        [HttpGet("/api/v2/businesses/search")]
         [AllowAnonymous]
         [ProducesResponseType(typeof(Result<List<BusinessDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Result<List<BusinessDto>>), StatusCodes.Status400BadRequest)]
@@ -248,12 +250,22 @@ namespace Rezervise.Api.Controllers
             [FromQuery] int? localityId = null,
             [FromQuery] int? neighborhoodId = null,
             [FromQuery] int pageNumber = 1,
-            [FromQuery] int pageSize = 20)
+            [FromQuery] int pageSize = 20,
+            [FromQuery] bool availableToday = false,
+            [FromQuery] Guid? serviceId = null,
+            [FromQuery] double? lat = null,
+            [FromQuery] double? lng = null,
+            [FromQuery] double? radius = null,
+            [FromQuery] decimal? minRating = null,
+            [FromQuery] decimal? minPrice = null,
+            [FromQuery] decimal? maxPrice = null)
         {
             // Kullanıcı girişli ise ID'si sorguya aktarılır: konum kriteri boş
             // gelirse kullanıcının kayıtlı il/ilçe bilgisi kullanılır.
             var query = new SearchBusinessesQuery
             {
+                AvailableToday = availableToday, ServiceId = serviceId, Lat = lat, Lng = lng, Radius = radius,
+                MinRating = minRating, MinPrice = minPrice, MaxPrice = maxPrice,
                 CategoryId = categoryId,
                 City = city,
                 CityId = cityId,
@@ -303,7 +315,15 @@ namespace Rezervise.Api.Controllers
             [FromQuery] int? localityId = null,
             [FromQuery] int? neighborhoodId = null,
             [FromQuery] int pageNumber = 1,
-            [FromQuery] int pageSize = 20)
+            [FromQuery] int pageSize = 20,
+            [FromQuery] bool availableToday = false,
+            [FromQuery] Guid? serviceId = null,
+            [FromQuery] double? lat = null,
+            [FromQuery] double? lng = null,
+            [FromQuery] double? radius = null,
+            [FromQuery] decimal? minRating = null,
+            [FromQuery] decimal? minPrice = null,
+            [FromQuery] decimal? maxPrice = null)
         {
             // Kullanıcı girişli ise ID'si sorguya aktarılır: konum kriteri boş
             // gelirse kullanıcının kayıtlı il/ilçe bilgisi kullanılır.

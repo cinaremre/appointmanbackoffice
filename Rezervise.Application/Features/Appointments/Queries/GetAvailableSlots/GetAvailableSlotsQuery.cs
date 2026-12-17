@@ -6,6 +6,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
 {
     public class GetAvailableSlotsQuery : IRequest<Result<List<AvailableSlotDto>>>
     {
+        public int GroupSize { get; set; } = 1;
         public Guid BusinessId { get; set; }
         public Guid EmployeeId { get; set; }
         public Guid ServiceId { get; set; }

@@ -69,6 +69,10 @@ namespace Rezervise.Application.Features.Sales.Commands.CreateSale
                     if (appointment.BusinessId != request.BusinessId)
                         return Result<Guid>.Failure(Error.Validation("Randevu bu işletmeye ait değil."));
 
+                    if ((await _saleRepository.FindAsync(s=>s.BusinessId==request.BusinessId &&
+                        s.AppointmentId==request.AppointmentId && !s.IsDeleted && s.Status!=EnumSaleStatus.Cancelled,cancellationToken)).Any())
+                        return Result<Guid>.Failure(Error.Conflict("Bu randevu zaten bir satışa bağlı."));
+
                     if (appointment.Status != EnumAppointmentStatus.Completed)
                         return Result<Guid>.Failure(
                             Error.BusinessRule("Satış yalnızca tamamlanmış bir randevuya bağlanabilir."));

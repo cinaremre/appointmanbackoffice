@@ -1,5 +1,6 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Results;
+using Rezervise.Domain.Common;
 using Rezervise.Domain.Entities;
 
 namespace Rezervise.Application.Features.Subscriptions.Common
@@ -55,7 +56,11 @@ namespace Rezervise.Application.Features.Subscriptions.Common
         public static SubscriptionSummaryDto ToSummary(
             BusinessSubscription subscription,
             SubscriptionPlan? plan,
-            DateTime now)
+            DateTime now,
+            IReadOnlyList<AddOnSummaryDto>? addOns = null,
+            decimal? totalNetAmount = null,
+            decimal? totalVatAmount = null,
+            decimal? totalGrossAmount = null)
             => new()
             {
                 Id = subscription.Id,
@@ -74,10 +79,115 @@ namespace Rezervise.Application.Features.Subscriptions.Common
                 GrossAmount = subscription.LockedGrossAmount,
                 Currency = subscription.Currency,
                 AutoRenew = subscription.AutoRenew,
-                HasAccess = subscription.IsActiveAt(now)
+                HasAccess = subscription.IsActiveAt(now),
+                AddOns = addOns ?? Array.Empty<AddOnSummaryDto>(),
+                TotalNetAmount = totalNetAmount,
+                TotalVatAmount = totalVatAmount,
+                TotalGrossAmount = totalGrossAmount
             };
 
-        public static SubscriptionPaymentDto ToPayment(SubscriptionPayment payment)
+        public static AddOnDto ToAddOn(
+            BusinessFeatureAddOn addOn,
+            FeatureDefinition? feature)
+        {
+            var totalNet = Money.Round(addOn.UnitNetAmount * addOn.Quantity);
+            var totalVat = Money.VatFromNet(totalNet, addOn.VatRate);
+            var totalGross = Money.Round(totalNet + totalVat);
+
+            return new AddOnDto
+            {
+                Id = addOn.Id,
+                BusinessId = addOn.BusinessId,
+                FeatureId = addOn.FeatureId,
+                FeatureCode = feature?.Code ?? string.Empty,
+                FeatureName = feature?.Name ?? string.Empty,
+                BillingPeriod = addOn.BillingPeriod,
+                NextQuantity = addOn.NextQuantity,
+                Quantity = addOn.Quantity,
+                UnitNetAmount = addOn.UnitNetAmount,
+                VatRate = addOn.VatRate,
+                UnitGrossAmount = addOn.UnitGrossAmount,
+                TotalNetAmount = totalNet,
+                TotalVatAmount = totalVat,
+                TotalGrossAmount = totalGross,
+                Currency = addOn.Currency,
+                StartsAt = addOn.StartsAt,
+                EndsAt = addOn.EndsAt,
+                CancelledAt = addOn.CancelledAt,
+                CancelAtPeriodEnd = addOn.CancelAtPeriodEnd,
+                Status = addOn.Status,
+                PurchasedBy = addOn.PurchasedBy,
+                CreatedAt = addOn.CreatedAt
+            };
+        }
+
+        public static AddOnSummaryDto ToAddOnSummary(
+            BusinessFeatureAddOn addOn,
+            FeatureDefinition? feature)
+        {
+            var totalNet = Money.Round(addOn.UnitNetAmount * addOn.Quantity);
+            var totalVat = Money.VatFromNet(totalNet, addOn.VatRate);
+            var totalGross = Money.Round(totalNet + totalVat);
+
+            return new AddOnSummaryDto
+            {
+                Id = addOn.Id,
+                FeatureCode = feature?.Code ?? string.Empty,
+                FeatureName = feature?.Name ?? string.Empty,
+                BillingPeriod = addOn.BillingPeriod,
+                NextQuantity = addOn.NextQuantity,
+                Quantity = addOn.Quantity,
+                UnitNetAmount = addOn.UnitNetAmount,
+                VatRate = addOn.VatRate,
+                TotalNetAmount = totalNet,
+                TotalVatAmount = totalVat,
+                TotalGrossAmount = totalGross,
+                Currency = addOn.Currency,
+                StartsAt = addOn.StartsAt,
+                EndsAt = addOn.EndsAt,
+                CancelAtPeriodEnd = addOn.CancelAtPeriodEnd,
+                Status = addOn.Status
+            };
+        }
+
+        public static AddOnPriceDto ToAddOnPrice(FeaturePrice price)
+        {
+            var vatAmount = Money.Round(price.GrossAmount - price.NetAmount);
+
+            return new AddOnPriceDto
+            {
+                PriceId = price.Id,
+                BillingPeriod = price.BillingPeriod,
+                NetAmount = price.NetAmount,
+                VatRate = price.VatRate,
+                VatAmount = vatAmount,
+                GrossAmount = price.GrossAmount,
+                Currency = price.Currency,
+                ValidFrom = price.ValidFrom,
+                ValidTo = price.ValidTo
+            };
+        }
+
+        public static SubscriptionPaymentLineDto ToPaymentLine(SubscriptionPaymentLine line)
+            => new()
+            {
+                Id = line.Id,
+                PaymentId = line.PaymentId,
+                LineType = line.LineType,
+                FeatureId = line.FeatureId,
+                BusinessFeatureAddOnId = line.BusinessFeatureAddOnId,
+                Description = line.Description,
+                Quantity = line.Quantity,
+                UnitNetAmount = line.UnitNetAmount,
+                NetAmount = line.NetAmount,
+                VatRate = line.VatRate,
+                VatAmount = line.VatAmount,
+                GrossAmount = line.GrossAmount
+            };
+
+        public static SubscriptionPaymentDto ToPayment(
+            SubscriptionPayment payment,
+            IEnumerable<SubscriptionPaymentLine>? lines = null)
             => new()
             {
                 Id = payment.Id,
@@ -98,7 +208,8 @@ namespace Rezervise.Application.Features.Subscriptions.Common
                 IsRefund = payment.IsRefund,
                 RefersToPaymentId = payment.RefersToPaymentId,
                 InvoiceStatus = payment.InvoiceStatus,
-                InvoiceNumber = payment.InvoiceNumber
+                InvoiceNumber = payment.InvoiceNumber,
+                Lines = lines?.Select(ToPaymentLine).ToList() ?? new List<SubscriptionPaymentLineDto>()
             };
 
         public static AutoPaymentMandateDto ToMandate(AutoPaymentMandate mandate)

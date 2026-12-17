@@ -91,7 +91,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
                     new[]
                     {
                         nameof(Appointment.User),
-                        nameof(Appointment.Service),
+                        nameof(Appointment.ResourceAssignments), nameof(Appointment.Service),
                         nameof(Appointment.Employee)
                     },
                     cancellationToken);
@@ -112,6 +112,14 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentsByB
                     ServiceId = a.ServiceId,
                     EmployeeId = a.EmployeeId,
                     AppointmentDate = a.AppointmentDate,
+                    ServicePrice = a.ServicePrice,
+                    DiscountAmount = a.DiscountAmount,
+                    FinalPrice = a.FinalPrice,
+                    Currency = a.Currency,
+                    PriceRuleId = a.PriceRuleId,
+                    SeriesId = a.SeriesId,
+                    ResourceIds = a.ResourceAssignments.Where(x => !x.IsDeleted).Select(x => x.ResourceId).ToArray(),
+                    GroupSize = a.GroupSize,
                     EndTime = a.EndTime,
                     Status = a.Status.ToString(),
                     Notes = a.Notes,

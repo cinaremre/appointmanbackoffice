@@ -17,6 +17,7 @@ namespace Rezervise.Domain.Entities
         public Guid EmployeeId { get; private set; }
 
         /// <summary>Varsa bu tahakkuğu doğuran satış satırı.</summary>
+        public Guid? AppointmentId { get; init; }
         public Guid? SaleLineId { get; private set; }
 
         /// <summary>Hesaplamada kullanılan kural.</summary>
@@ -96,6 +97,16 @@ namespace Rezervise.Domain.Entities
         /// ters çevrilebilir; ödenmiş (Paid) veya zaten ters çevrilmiş
         /// kayıtlar reddedilir.
         /// </summary>
+        public CommissionAccrual? ApplyRefund(decimal refund, DateTime now)
+        {
+            if (refund <= 0 || BaseAmount <= 0) throw new DomainException("Geçersiz prim iadesi.");
+            Reverse();
+            if (refund >= BaseAmount) return null;
+            var remaining = BaseAmount - refund;
+            return new CommissionAccrual(BusinessId, EmployeeId, RuleId, remaining,
+                Math.Round(CommissionAmount * remaining / BaseAmount, 2), now, SaleLineId) { AppointmentId = AppointmentId };
+        }
+
         public void Reverse()
         {
             if (Status == EnumCommissionAccrualStatus.Paid)

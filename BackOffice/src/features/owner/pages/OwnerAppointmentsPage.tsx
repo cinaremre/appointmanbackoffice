@@ -1,19 +1,44 @@
+import { Risk, CreateSale, MoveSeriesForm } from "./OwnerCapacityPage";
+import { useOwnerFeatures } from "./capacityApi";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Box, Button, MenuItem, Snackbar, Stack, TextField, Typography } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Button,
+  MenuItem,
+  Snackbar,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
 import { ApiError } from "../../../shared/api/client";
 import { toQueryString } from "../../../shared/api/types";
 import { DataTable } from "../../../shared/components/DataTable";
 import type { DataTableColumn } from "../../../shared/components/DataTable";
 import { ReasonConfirmDialog } from "../../../shared/components/ReasonConfirmDialog";
 import { StatusBadge } from "../../../shared/components/StatusBadge";
-import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../../shared/components/states";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+} from "../../../shared/components/states";
 import { useAuth } from "../../../app/providers/AuthContext";
 import { OWNER_PERMISSIONS } from "../../../shared/constants/permissions";
-import { ownerGetList, ownerPostItem, useOwnedBusinesses } from "../api/ownerClient";
+import {
+  ownerGetList,
+  ownerPostItem,
+  useOwnedBusinesses,
+} from "../api/ownerClient";
 import type { OwnerAppointmentListItem } from "../types";
-import { APPOINTMENT_STATUS_OPTIONS, appointmentStatusLabel, formatDateTime, shortId } from "../types";
+import {
+  APPOINTMENT_STATUS_OPTIONS,
+  appointmentStatusLabel,
+  formatDateTime,
+  shortId,
+} from "../types";
 
 /**
  * Owner randevuları: işletme kapsamında liste + iptal. Filtreler URL query
@@ -26,7 +51,9 @@ const CANCEL_IMPACT =
 
 function errorText(error: unknown): string {
   if (error instanceof ApiError) {
-    return error.traceId ? `${error.userMessage} (traceId: ${error.traceId})` : error.userMessage;
+    return error.traceId
+      ? `${error.userMessage} (traceId: ${error.traceId})`
+      : error.userMessage;
   }
   return "İşlem başarısız. Lütfen tekrar deneyin.";
 }
@@ -53,18 +80,24 @@ export function OwnerAppointmentsPage() {
   const businessId = selectedId || businesses[0]?.id || "";
 
   const rawStatus = searchParams.get("status") ?? "";
-  const status = APPOINTMENT_STATUS_OPTIONS.some((option) => option.value === rawStatus)
+  const status = APPOINTMENT_STATUS_OPTIONS.some(
+    (option) => option.value === rawStatus,
+  )
     ? rawStatus
     : "";
   const fromDate = searchParams.get("fromDate") ?? "";
   const toDate = searchParams.get("toDate") ?? "";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
-  const pageSize = Math.min(200, Math.max(25, Number(searchParams.get("pageSize")) || 50));
+  const pageSize = Math.min(
+    200,
+    Math.max(25, Number(searchParams.get("pageSize")) || 50),
+  );
 
   const [pending, setPending] = useState<{ id: string } | null>(null);
-  const [snackbar, setSnackbar] = useState<{ severity: "success" | "error"; message: string } | null>(
-    null,
-  );
+  const [snackbar, setSnackbar] = useState<{
+    severity: "success" | "error";
+    message: string;
+  } | null>(null);
 
   const setParam = (key: string, value: string) => {
     setSearchParams(
@@ -85,7 +118,12 @@ export function OwnerAppointmentsPage() {
   };
 
   const listQuery = useQuery({
-    queryKey: ["owner", "appointments", businessId, { status, fromDate, toDate, page, pageSize }],
+    queryKey: [
+      "owner",
+      "appointments",
+      businessId,
+      { status, fromDate, toDate, page, pageSize },
+    ],
     queryFn: ({ signal }) =>
       ownerGetList<OwnerAppointmentListItem>(
         `/businesses/${businessId}/appointments${toQueryString({
@@ -103,11 +141,18 @@ export function OwnerAppointmentsPage() {
   // İptal: reason ZORUNLU; domain kuralları sunucuda uygulanır.
   const cancelMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      ownerPostItem(`/businesses/${businessId}/appointments/${id}/cancel`, { reason }),
+      ownerPostItem(`/businesses/${businessId}/appointments/${id}/cancel`, {
+        reason,
+      }),
     onSuccess: () => {
       setPending(null);
-      setSnackbar({ severity: "success", message: "Randevu iptal isteği uygulandı." });
-      void queryClient.invalidateQueries({ queryKey: ["owner", "appointments"] });
+      setSnackbar({
+        severity: "success",
+        message: "Randevu iptal isteği uygulandı.",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["owner", "appointments"],
+      });
     },
     onError: (error: unknown) => {
       // Dialog açık kalır; kullanıcı gerekçeyi düzeltip tekrar deneyebilir.
@@ -115,21 +160,73 @@ export function OwnerAppointmentsPage() {
     },
   });
 
+  const features = useOwnerFeatures(businessId);
+  const cash = features.data?.some(
+    (f) => f.code === "CASH_MANAGEMENT" && f.isEnabled,
+  );
   const columns: DataTableColumn<OwnerAppointmentListItem>[] = [
-    { key: "date", header: "Tarih", render: (row) => formatDateTime(row.appointmentDate) },
-    { key: "user", header: "Müşteri", render: (row) => <GuidText value={row.userId} /> },
-    { key: "employee", header: "Çalışan", render: (row) => <GuidText value={row.employeeId} /> },
-    { key: "service", header: "Hizmet", render: (row) => <GuidText value={row.serviceId} /> },
+    {
+      key: "date",
+      header: "Tarih",
+      render: (row) => formatDateTime(row.appointmentDate),
+    },
+    {
+      key: "user",
+      header: "Müşteri",
+      render: (row) =>
+        row.userId ? (
+          <>
+            <GuidText value={row.userId} />
+            <Risk id={businessId} customer={row.userId} />
+          </>
+        ) : (
+          (row.guestName ?? "Misafir")
+        ),
+    },
+    {
+      key: "employee",
+      header: "Çalışan",
+      render: (row) => <GuidText value={row.employeeId} />,
+    },
+    {
+      key: "service",
+      header: "Hizmet",
+      render: (row) => <GuidText value={row.serviceId} />,
+    },
     {
       key: "status",
       header: "Durum",
-      render: (row) => <StatusBadge status={appointmentStatusLabel(row.status)} />,
+      render: (row) => (
+        <StatusBadge status={appointmentStatusLabel(row.status)} />
+      ),
+    },
+    {
+      key: "booking",
+      header: "Randevu bilgisi",
+      render: (row) => (
+        <>
+          {row.seriesId ? "Seri · " : ""}
+          {row.groupSize > 1 ? row.groupSize + " kişi · " : ""}
+          {row.finalPrice != null ? row.finalPrice + " " + row.currency : "—"}
+          {row.seriesId && row.status < 2 && (
+            <MoveSeriesForm
+              id={businessId}
+              series={row.seriesId}
+              appointment={row.id}
+            />
+          )}
+          {cash && row.status === 2 && (
+            <CreateSale id={businessId} appointment={row.id} />
+          )}
+        </>
+      ),
     },
     { key: "notes", header: "Notlar", render: (row) => row.notes ?? "-" },
   ];
 
   if (businessesQuery.isLoading) return <LoadingState />;
-  if (businessesQuery.isError) return <ErrorState error={businessesQuery.error} />;
+  if (businessesQuery.isError)
+    return <ErrorState error={businessesQuery.error} />;
   if (businesses.length === 0) {
     return (
       <Box>
@@ -146,7 +243,11 @@ export function OwnerAppointmentsPage() {
       <Stack
         direction={{ xs: "column", md: "row" }}
         spacing={2}
-        sx={{ mb: 2, alignItems: { xs: "stretch", md: "center" }, flexWrap: "wrap" }}
+        sx={{
+          mb: 2,
+          alignItems: { xs: "stretch", md: "center" },
+          flexWrap: "wrap",
+        }}
       >
         <TextField
           select
@@ -217,7 +318,11 @@ export function OwnerAppointmentsPage() {
         rowActions={
           canCancel
             ? (row) => (
-                <Button size="small" color="error" onClick={() => setPending({ id: row.id })}>
+                <Button
+                  size="small"
+                  color="error"
+                  onClick={() => setPending({ id: row.id })}
+                >
                   İptal
                 </Button>
               )
@@ -238,7 +343,11 @@ export function OwnerAppointmentsPage() {
       />
 
       {snackbar ? (
-        <Snackbar open autoHideDuration={6000} onClose={() => setSnackbar(null)}>
+        <Snackbar
+          open
+          autoHideDuration={6000}
+          onClose={() => setSnackbar(null)}
+        >
           <Alert severity={snackbar.severity} onClose={() => setSnackbar(null)}>
             {snackbar.message}
           </Alert>

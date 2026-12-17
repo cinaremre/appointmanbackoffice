@@ -1,3 +1,5 @@
+using Rezervise.Api.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Sales.Commands.CreateSale;
 using Rezervise.Application.Features.Sales.Commands.RefundPayment;
@@ -15,6 +17,7 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [RequireFeature(FeatureCodes.CashManagement)]
     [Authorize]
     public class SaleController : ControllerBase
     {

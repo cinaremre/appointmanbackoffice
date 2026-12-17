@@ -284,10 +284,11 @@ namespace Rezervise.Api.Controllers
             [FromQuery] Guid businessId,
             [FromQuery] Guid employeeId,
             [FromQuery] Guid serviceId,
-            [FromQuery] DateTime date)
+            [FromQuery] DateTime date, [FromQuery] int groupSize = 1)
         {
             var query = new GetAvailableSlotsQuery
             {
+                GroupSize = groupSize,
                 BusinessId = businessId,
                 EmployeeId = employeeId,
                 ServiceId = serviceId,

@@ -34,6 +34,7 @@ namespace Rezervise.BackOffice.Api.Controllers.Owner
         [HttpGet("businesses/{businessId:guid}/finance/sales")]
         public async Task<IActionResult> GetMySales(
             Guid businessId,
+            [FromQuery] Guid? appointmentId,
             [FromQuery] DateTime? fromDate,
             [FromQuery] DateTime? toDate,
             [FromQuery] int? page,
@@ -42,6 +43,7 @@ namespace Rezervise.BackOffice.Api.Controllers.Owner
         {
             var result = await _mediator.Send(new GetMySalesQuery
             {
+                AppointmentId = appointmentId,
                 BusinessId = businessId,
                 FromDate = fromDate,
                 ToDate = toDate,

@@ -26,6 +26,7 @@ import {
 import { Controller, useForm } from "react-hook-form";
 import { useState } from "react";
 import { z } from "zod";
+import { FeaturePanel, BusinessFeatures } from "./FeaturePanel";
 import { useAuth } from "../../../app/providers/AuthContext";
 import { ApiError, getItem, getList, postItem } from "../../../shared/api/client";
 import { DataTable } from "../../../shared/components/DataTable";
@@ -328,6 +329,7 @@ export function SubscriptionsPage() {
         }
       />
 
+      <FeaturePanel plans={plans??[]} manage={has_permission(PERMISSIONS.featureManage)}/>
       <DataTable<SubscriptionPlanDto>
         ariaLabel="abonelik planları listesi"
         columns={planColumns}
@@ -408,6 +410,7 @@ export function SubscriptionsPage() {
             <Typography variant="subtitle1" component="h3" gutterBottom>
               Geçerli Özellik Override Kayıtları
             </Typography>
+            <BusinessFeatures key={businessId} id={businessId} manage={has_permission(PERMISSIONS.featureManage)}/>
             <DataTable<FeatureOverrideDto>
               ariaLabel="özellik override listesi"
               columns={overrideColumns}

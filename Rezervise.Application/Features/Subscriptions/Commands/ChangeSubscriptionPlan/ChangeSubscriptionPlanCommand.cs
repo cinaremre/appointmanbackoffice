@@ -45,6 +45,9 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
         private readonly ICurrentUserService _currentUser;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IDateTimeService _dateTime;
+        private readonly IRepository<PlanFeature>? _planFeatureRepository;
+        private readonly IRepository<BusinessFeatureAddOn>? _addOnRepository;
+        private readonly IRepository<SubscriptionPaymentLine>? _paymentLineRepository;
 
         public ChangeSubscriptionPlanCommandHandler(
             IRepository<Business> businessRepository,
@@ -56,7 +59,10 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
             IPaymentProvider paymentProvider,
             ICurrentUserService currentUser,
             IUnitOfWork unitOfWork,
-            IDateTimeService dateTime)
+            IDateTimeService dateTime,
+            IRepository<PlanFeature>? planFeatureRepository = null,
+            IRepository<BusinessFeatureAddOn>? addOnRepository = null,
+            IRepository<SubscriptionPaymentLine>? paymentLineRepository = null)
         {
             _businessRepository = businessRepository;
             _planRepository = planRepository;
@@ -68,6 +74,9 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
             _currentUser = currentUser;
             _unitOfWork = unitOfWork;
             _dateTime = dateTime;
+            _planFeatureRepository = planFeatureRepository;
+            _addOnRepository = addOnRepository;
+            _paymentLineRepository = paymentLineRepository;
         }
 
         public async Task<Result<PlanChangeResultDto>> Handle(
@@ -252,6 +261,12 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
             current.Cancel(now, effectiveAt);
 
             await _subscriptionRepository.AddAsync(scheduled, cancellationToken);
+
+            // Planlanan hedef plana göre add-on kapsaması yarınki dönem için
+            // şimdiden hizalanır: hedefte olan CoveredByPlan, olmayan Active.
+            if (_addOnRepository is not null)
+                await ReconcileAddOnCoverageAsync(request.BusinessId, targetPlan.Id, now, cancellationToken);
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result<PlanChangeResultDto>.Success(new PlanChangeResultDto
@@ -300,6 +315,7 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
             await _subscriptionRepository.AddAsync(newSubscription, cancellationToken);
 
             SubscriptionPayment? payment = null;
+            SubscriptionPaymentLine? paymentLine = null;
             PaymentProviderResult? charge = null;
 
             if (chargeAmount > 0)
@@ -318,6 +334,38 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
                     _paymentProvider.Name);
 
                 await _paymentRepository.AddAsync(payment, cancellationToken);
+
+                if (_paymentLineRepository is not null)
+                {
+                    paymentLine = new SubscriptionPaymentLine(
+                        payment.Id,
+                        SubscriptionPaymentLineType.Plan,
+                        targetPlan.Name,
+                        1,
+                        price.NetAmount,
+                        price.VatRate,
+                        null,
+                        null);
+
+                    await _paymentLineRepository.AddAsync(paymentLine, cancellationToken);
+
+                    var discountNet = Money.Round(price.NetAmount - chargeBreakdown.NetAmount);
+
+                    if (discountNet > 0)
+                    {
+                        var creditLine = new SubscriptionPaymentLine(
+                            payment.Id,
+                            SubscriptionPaymentLineType.Discount,
+                            "Yıllık paket değişimi kredisi",
+                            1,
+                            -discountNet,
+                            price.VatRate,
+                            null,
+                            null);
+
+                        await _paymentLineRepository.AddAsync(creditLine, cancellationToken);
+                    }
+                }
 
                 charge = await _paymentProvider.ChargeAsync(
                     new PaymentChargeRequest(
@@ -370,6 +418,11 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
                 }
             }
 
+            // Yeni planın kapsadığı aktif add-on'lar faturalanmadan
+            // CoveredByPlan'a geçer; plan kapsamından çıkanlar yeniden Active olur.
+            if (_addOnRepository is not null)
+                await ReconcileAddOnCoverageAsync(request.BusinessId, targetPlan.Id, now, cancellationToken);
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result<PlanChangeResultDto>.Success(new PlanChangeResultDto
@@ -381,8 +434,55 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.ChangeSubscripti
                 ChargeAmount = chargeAmount,
                 Currency = price.Currency,
                 Subscription = SubscriptionMapping.ToSummary(newSubscription, targetPlan, now),
-                Payment = payment is null ? null : SubscriptionMapping.ToPayment(payment)
+                Payment = payment is null
+                    ? null
+                    : SubscriptionMapping.ToPayment(payment, paymentLine is null ? null : new[] { paymentLine })
             });
+        }
+
+        private async Task ReconcileAddOnCoverageAsync(
+            Guid businessId,
+            Guid targetPlanId,
+            DateTime now,
+            CancellationToken cancellationToken)
+        {
+            if (_addOnRepository is null)
+                return;
+
+            var includedFeatureIds = new HashSet<Guid>();
+
+            if (_planFeatureRepository is not null)
+            {
+                var planFeatures = await _planFeatureRepository.FindAsync(
+                    p => p.PlanId == targetPlanId && !p.IsDeleted && p.IsEnabled,
+                    cancellationToken);
+
+                includedFeatureIds = planFeatures.Select(p => p.FeatureId).ToHashSet();
+            }
+
+            var addOns = await _addOnRepository.FindAsync(
+                a => a.BusinessId == businessId
+                    && !a.IsDeleted
+                    && (a.Status == BusinessFeatureAddOnStatus.Active
+                        || a.Status == BusinessFeatureAddOnStatus.Scheduled
+                        || a.Status == BusinessFeatureAddOnStatus.CoveredByPlan),
+                cancellationToken);
+
+            foreach (var addOn in addOns)
+            {
+                var isIncluded = includedFeatureIds.Contains(addOn.FeatureId);
+
+                if (isIncluded && addOn.Status is BusinessFeatureAddOnStatus.Active or BusinessFeatureAddOnStatus.Scheduled)
+                {
+                    addOn.MarkCoveredByPlan(now);
+                    await _addOnRepository.UpdateAsync(addOn, cancellationToken);
+                }
+                else if (!isIncluded && addOn.Status == BusinessFeatureAddOnStatus.CoveredByPlan)
+                {
+                    addOn.Reactivate(now);
+                    await _addOnRepository.UpdateAsync(addOn, cancellationToken);
+                }
+            }
         }
 
         private async Task ExpireFutureSubscriptionsAsync(

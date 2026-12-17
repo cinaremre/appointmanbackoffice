@@ -11,6 +11,9 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
 {
     public class SearchBusinessesQueryHandler : IRequestHandler<SearchBusinessesQuery, Result<List<BusinessDto>>>
     {
+        private readonly Rezervise.Application.Features.Capacity.PublicAvailability? _availability;
+        private readonly ISender? _sender;
+        private readonly IDateTimeService? _clock;
         private readonly IRepository<Business> _businessRepository;
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<City> _cityRepository;
@@ -20,9 +23,12 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
             IRepository<Business> businessRepository,
             IRepository<User> userRepository,
             IRepository<City> cityRepository,
-            IRepository<BusinessCategory> businessCategoryRepository)
+            IRepository<BusinessCategory> businessCategoryRepository, ISender? sender = null, IDateTimeService? clock = null, Rezervise.Application.Features.Capacity.PublicAvailability? availability = null)
         {
+            _availability = availability;
             _businessRepository = businessRepository;
+            _sender = sender;
+            _clock = clock;
             _userRepository = userRepository;
             _cityRepository = cityRepository;
             _businessCategoryRepository = businessCategoryRepository;
@@ -109,7 +115,7 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
                     cityId = resolvedCity.Id;
                 }
 
-                if (!cityId.HasValue && !districtId.HasValue && request.CurrentUserId.HasValue)
+                if (!cityId.HasValue && !districtId.HasValue && !request.Lat.HasValue && request.CurrentUserId.HasValue)
                 {
                     var users = await _userRepository.FindAsync(
                         u => u.Id == request.CurrentUserId.Value, cancellationToken);
@@ -122,7 +128,7 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
                     }
                 }
 
-                if (!cityId.HasValue && !districtId.HasValue)
+                if (!cityId.HasValue && !districtId.HasValue && !request.Lat.HasValue)
                     return Result<List<BusinessDto>>.Failure(
                         Error.BusinessRule("Arama için şehir veya ilçe bilgisi gereklidir."));
 
@@ -148,11 +154,61 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
                 }
 
                 // 5. Verileri getir
+                if (request.Lat.HasValue != request.Lng.HasValue || request.Lat is < -90 or > 90 || request.Lng is < -180 or > 180
+                    || request.Radius <= 0 || request.Radius.HasValue && request.Lat == null || request.MinRating is <0 or >5
+                    || request.MinPrice < 0 || request.MaxPrice < 0 || request.MaxPrice < request.MinPrice)
+                    return Result<List<BusinessDto>>.Failure(Error.Validation("Konum, puan veya fiyat aralığı geçersiz."));
+                if (request.MinRating.HasValue)
+                    predicate = predicate.AndAlso(b => (b.Rating ?? 0) >= request.MinRating.Value);
+                if (request.ServiceId != null || request.MinPrice != null || request.MaxPrice != null)
+                    predicate = predicate.AndAlso(b => b.Services.Any(s => s.IsActive && !s.IsDeleted
+                        && (request.ServiceId == null || s.Id == request.ServiceId)
+                        && (request.MinPrice == null || s.PriceAmount >= request.MinPrice)
+                        && (request.MaxPrice == null || s.PriceAmount <= request.MaxPrice)));
                 var businesses = await _businessRepository.FindAsync(predicate, cancellationToken);
+                var origin = request.Lat == null ? null : new Domain.ValueObjects.Coordinates(request.Lat,request.Lng);
+                double? Distance(Business b) => origin != null && b.Address?.Coordinates is {} point ? origin.DistanceTo(point) : null;
+                if (request.Radius.HasValue)
+                    businesses = businesses.Where(b => Distance(b) <= request.Radius).ToList();
+                var next = new Dictionary<Guid,DateTime?>();
+                if (request.AvailableToday && _sender != null && _clock != null)
+                {
+                    var date = _clock.ToBusinessLocalTime(_clock.UtcNow).Date;
+                    foreach (var b in businesses)
+                    {
+                        var details = await _businessRepository.GetByIdWithIncludesAsync(b.Id,cancellationToken,
+                            x=>x.Services,x=>x.Employees);
+                        if (details == null) continue;
+                        if (_availability != null)
+                        {
+                            var candidate = await _availability.First(b.Id, details.Services.Where(s=>
+                                (request.ServiceId==null||request.ServiceId==s.Id) &&
+                                (request.MinPrice==null||s.PriceAmount>=request.MinPrice) &&
+                                (request.MaxPrice==null||s.PriceAmount<=request.MaxPrice)),1,cancellationToken);
+                            if (candidate != null) next[b.Id]=candidate;
+                            continue;
+                        }
+                        foreach (var service in details.Services.Where(s=>s.IsActive&&!s.IsDeleted&&
+                            (request.ServiceId==null||request.ServiceId==s.Id)&&
+                            (request.MinPrice==null||s.PriceAmount>=request.MinPrice)&&
+                            (request.MaxPrice==null||s.PriceAmount<=request.MaxPrice)))
+                        foreach (var staff in details.Employees.Where(e=>e.IsActive&&!e.IsDeleted&&e.IsAvailableForBooking))
+                        {
+                            var result = await _sender.Send(new Appointments.Queries.GetAvailableSlots.GetAvailableSlotsQuery
+                                { BusinessId=b.Id,ServiceId=service.Id,EmployeeId=staff.Id,Date=date },cancellationToken);
+                            var slot = result.Value?.Where(x=>x.IsAvailable).Min(x=>(DateTime?)x.StartTime);
+                            if (slot.HasValue && (!next.ContainsKey(b.Id)||next[b.Id]>slot)) next[b.Id]=slot;
+                        }
+                    }
+                    businesses = businesses.Where(b=>next.ContainsKey(b.Id)).ToList();
+                }
 
                 // 6. Sıralama ve sayfalama
                 var pagedBusinesses = businesses
-                    .OrderByDescending(b => b.Rating)
+                    .OrderByDescending(b => b.IsFeatured && (b.FeaturedUntil == null || b.FeaturedUntil > (_clock?.UtcNow ?? DateTime.UtcNow)))
+                    .ThenByDescending(b => b.Rating)
+                    .ThenBy(b => Distance(b) ?? double.MaxValue)
+                    .ThenBy(b => next.GetValueOrDefault(b.Id))
                     .ThenBy(b => b.Name)
                     .Skip((request.PageNumber - 1) * request.PageSize)
                     .Take(request.PageSize)
@@ -162,6 +218,9 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
                 var dtos = pagedBusinesses.Select(b => new BusinessDto
                 {
                     Id = b.Id,
+                    NextAvailableAt = next.GetValueOrDefault(b.Id),
+                    DistanceKm = Distance(b),
+                    AppointmentPolicy = b.AppointmentPolicy,
                     Name = b.Name,
                     Description = b.Description,
                     BusinessType = b.BusinessType,

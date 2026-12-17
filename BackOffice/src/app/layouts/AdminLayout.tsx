@@ -95,6 +95,8 @@ const OWNER_MENU: MenuGroup[] = [
   {
     title: "Finans & Stok",
     items: [
+      { label: "Kapasite", path: "/owner/capacity", permission: OWNER_PERMISSIONS.business, icon: <CalendarMonthIcon /> },
+      { label: "Eklentiler", path: "/owner/addons", permission: OWNER_PERMISSIONS.business, icon: <AttachMoneyIcon /> },
       { label: "Finans", path: "/owner/finance", permission: OWNER_PERMISSIONS.finance, icon: <BarChartIcon /> },
       { label: "Stok & Paketler", path: "/owner/stock", permission: OWNER_PERMISSIONS.stock, icon: <Inventory2Icon /> },
       { label: "Yorumlar", path: "/owner/reviews", permission: OWNER_PERMISSIONS.reviews, icon: <RateReviewIcon /> },

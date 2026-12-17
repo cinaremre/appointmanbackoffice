@@ -4,8 +4,11 @@ namespace Rezervise.Application.Common.DTOs
     /// Anonim erişilebilen public işletme sayfası özeti.
     /// Kişisel veri içermez.
     /// </summary>
+    public record PublicReview(int Rating, string? Comment, DateTime Date, string? Reply);
     public class PublicPageDto
     {
+        public DateTime? NextAvailableAt { get; set; }
+        public List<PublicReview> Reviews { get; set; } = new();
         public Guid BusinessId { get; set; }
         public string BusinessName { get; set; } = string.Empty;
         public string Slug { get; set; } = string.Empty;

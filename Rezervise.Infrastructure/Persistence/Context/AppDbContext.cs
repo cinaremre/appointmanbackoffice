@@ -99,6 +99,10 @@ namespace Rezervise.Infrastructure.Persistence.Context
         public DbSet<SystemSetting> SystemSettings { get; set; }
         public DbSet<BusinessFeatureOverride> BusinessFeatureOverrides { get; set; }
         public DbSet<FeatureUsage> FeatureUsages { get; set; }
+        public DbSet<BusinessFeaturePreference> BusinessFeaturePreferences { get; set; }
+        public DbSet<FeaturePrice> FeaturePrices { get; set; }
+        public DbSet<BusinessFeatureAddOn> BusinessFeatureAddOns { get; set; }
+        public DbSet<SubscriptionPaymentLine> SubscriptionPaymentLines { get; set; }
         public DbSet<CustomerCommunicationPreference> CustomerCommunicationPreferences { get; set; }
         public DbSet<ConsentHistory> ConsentHistories { get; set; }
         public DbSet<CommunicationSuppression> CommunicationSuppressions { get; set; }
@@ -131,6 +135,18 @@ namespace Rezervise.Infrastructure.Persistence.Context
             // Event'ler kayıt öncesi snapshot'lanır: kayıt sırasında değişen
             // entity durumları sonrası tekrar okunursa aynı event kaçırılabilir.
             var pendingEvents = SnapshotDomainEvents();
+            // Kapanış veya izin kısaltıldığında eski tarih aralığını aynı işlemde sakla.
+            foreach (var change in ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Deleted &&
+                e.Entity is EmployeeTimeOff or BusinessSpecialClosure).ToArray())
+            {
+                var old = change.OriginalValues;
+                Set<CalendarChange>().Add(new CalendarChange {
+                    BusinessId = old.GetValue<Guid>("BusinessId"),
+                    EmployeeId = change.Entity is EmployeeTimeOff ? old.GetValue<Guid>("EmployeeId") : null,
+                    FromLocal = old.GetValue<DateTime>("StartDate"),
+                    UntilLocal = old.GetValue<DateTime>("EndDate")
+                });
+            }
 
             try
             {

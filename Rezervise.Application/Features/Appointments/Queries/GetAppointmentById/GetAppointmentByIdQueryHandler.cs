@@ -41,7 +41,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentById
                         nameof(Appointment.Employee),   // EmployeeFullName, EmployeeTitle
                         nameof(Appointment.User),       // UserFullName, UserEmail (misafirde null)
                         nameof(Appointment.Business),   // BusinessName
-                        nameof(Appointment.Service)     // ServiceName
+                        nameof(Appointment.ResourceAssignments), nameof(Appointment.Service)     // ServiceName
                     },
                     cancellationToken);
 
@@ -81,6 +81,14 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAppointmentById
                     ServiceId = appointment.ServiceId,
                     EmployeeId = appointment.EmployeeId,
                     AppointmentDate = appointment.AppointmentDate,
+                    ServicePrice = appointment.ServicePrice,
+                    DiscountAmount = appointment.DiscountAmount,
+                    FinalPrice = appointment.FinalPrice,
+                    Currency = appointment.Currency,
+                    PriceRuleId = appointment.PriceRuleId,
+                    SeriesId = appointment.SeriesId,
+                    ResourceIds = appointment.ResourceAssignments.Where(x => !x.IsDeleted).Select(x => x.ResourceId).ToArray(),
+                    GroupSize = appointment.GroupSize,
                     EndTime = appointment.EndTime,
                     Status = appointment.Status.ToString(),
                     Notes = appointment.Notes,

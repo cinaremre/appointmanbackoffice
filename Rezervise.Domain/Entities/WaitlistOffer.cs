@@ -9,6 +9,16 @@ namespace Rezervise.Domain.Entities
     /// </summary>
     public class WaitlistOffer : BaseEntity
     {
+        public Guid? EmployeeId { get; init; }
+        public void Decline(DateTime now)
+        {
+            if (Status != EnumWaitlistOfferStatus.Pending || ExpiresAt <= now)
+                throw new DomainException("Teklif artık geçerli değil.");
+            Status = EnumWaitlistOfferStatus.Declined;
+            UpdatedAt = now;
+        }
+
+        public Guid? AcceptedAppointmentId { get; set; }
         public Guid WaitlistEntryId { get; private set; }
         public Guid BusinessId { get; private set; }
 
@@ -61,7 +71,7 @@ namespace Rezervise.Domain.Entities
             if (Status != EnumWaitlistOfferStatus.Pending)
                 throw new DomainException("Waitlist.OfferNotPending");
 
-            if (ExpiresAt < now)
+            if (ExpiresAt <= now)
                 throw new DomainException("Waitlist.OfferExpired");
 
             Status = EnumWaitlistOfferStatus.Accepted;

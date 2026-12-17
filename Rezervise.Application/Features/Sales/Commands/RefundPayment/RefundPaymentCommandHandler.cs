@@ -41,6 +41,8 @@ namespace Rezervise.Application.Features.Sales.Commands.RefundPayment
         {
             try
             {
+                return await _unitOfWork.ExecuteInTransactionAsync(async token =>
+                {
                 // 1. Orijinal ödemeyi bul
                 var payment = await _paymentRepository.GetByIdAsync(request.PaymentId, cancellationToken);
                 if (payment is null)
@@ -96,6 +98,20 @@ namespace Rezervise.Application.Features.Sales.Commands.RefundPayment
                     cashSessionId = openSession.Id;
                 }
 
+                var sale = await _unitOfWork.Repository<Sale>().GetByIdAsync(payment.SaleId, token);
+                if (sale?.AppointmentId is Guid appointment && sale.BusinessId == payment.BusinessId)
+                {
+                    var ledger = _unitOfWork.Repository<CommissionAccrual>();
+                    var open = await ledger.FindAsync(x => x.BusinessId == payment.BusinessId && x.AppointmentId == appointment &&
+                        x.Status == EnumCommissionAccrualStatus.Accrued && !x.IsDeleted, token);
+                    foreach (var accrual in open)
+                    {
+                        var replacement = accrual.ApplyRefund(request.Amount, now);
+                        await _unitOfWork.SaveChangesAsync(token);
+                        if (replacement != null) await ledger.AddAsync(replacement, token);
+                    }
+                }
+
                 // 6. Ters kaydı oluştur (negatif tutar yerine IsRefund bayraklı kayıt)
                 var refundPayment = Payment.CreateRefund(payment, request.Amount, now, cashSessionId);
                 await _paymentRepository.AddAsync(refundPayment, cancellationToken);
@@ -124,6 +140,7 @@ namespace Rezervise.Application.Features.Sales.Commands.RefundPayment
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return Result<Guid>.Success(refundPayment.Id);
+                }, System.Data.IsolationLevel.Serializable, cancellationToken);
             }
             catch (DomainException ex)
             {

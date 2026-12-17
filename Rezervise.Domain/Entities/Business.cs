@@ -7,6 +7,24 @@ namespace Rezervise.Domain.Entities
 {
     public class Business : BaseEntity
     {
+        public string? AppointmentPolicy { get; set; }
+        public int? NoShowThreshold { get; set; }
+        public bool AutoBlacklist { get; set; }
+        public bool AutoOffer { get; set; }
+        public string WaitlistPriority { get; set; } = "FIFO";
+        public int MaxCandidates { get; set; } = 3;
+        public int OfferTtlMinutes { get; set; } = 10;
+        public decimal? SmsSpendLimit { get; set; }
+        public decimal? WhatsAppSpendLimit { get; set; }
+        public bool FreeChannelsFirst { get; set; }
+        public bool SmsEnabled { get; set; }
+        public bool WhatsAppEnabled { get; set; }
+        public bool AutoCancelUnconfirmed { get; set; }
+        public int? RebookWeeks { get; set; }
+        public bool AutoRebook { get; set; }
+        public bool DraftSaleOnCompletion { get; set; }
+        public bool IsFeatured { get; set; }
+        public DateTime? FeaturedUntil { get; set; }
         public string Name { get; private set; }
         public string? Description { get; private set; }
         public EnumBusinessType BusinessType { get; private set; }

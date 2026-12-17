@@ -6,6 +6,14 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
 {
     public class SearchBusinessesQuery : IRequest<Result<List<BusinessDto>>>
     {
+        public Guid? ServiceId { get; set; }
+        public bool AvailableToday { get; set; }
+        public decimal? MinRating { get; set; }
+        public decimal? MinPrice { get; set; }
+        public decimal? MaxPrice { get; set; }
+        public double? Lat { get; set; }
+        public double? Lng { get; set; }
+        public double? Radius { get; set; }
         public Guid? CategoryId { get; set; }
 
         /// <summary>

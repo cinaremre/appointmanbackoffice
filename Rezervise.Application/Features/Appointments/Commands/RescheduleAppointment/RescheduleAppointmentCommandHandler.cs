@@ -27,6 +27,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.RescheduleAppoint
         private readonly IDateTimeService _dateTimeService;
         private readonly IAppointmentBookingGuard _bookingGuard;
         private readonly RezerviseMetrics _metrics;
+        private readonly Capacity.BookingCapacity? _capacity;
         private readonly ICurrentUserService _currentUser;
 
         public RescheduleAppointmentCommandHandler(
@@ -40,7 +41,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.RescheduleAppoint
             IDateTimeService dateTimeService,
             IAppointmentBookingGuard bookingGuard,
             RezerviseMetrics metrics,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser, Capacity.BookingCapacity? capacity = null)
         {
             _appointmentRepository = appointmentRepository;
             _businessRepository = businessRepository;
@@ -53,6 +54,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.RescheduleAppoint
             _bookingGuard = bookingGuard;
             _metrics = metrics;
             _currentUser = currentUser;
+            _capacity = capacity;
         }
 
         public async Task<Result<Guid>> Handle(RescheduleAppointmentCommand request, CancellationToken cancellationToken)
@@ -177,22 +179,25 @@ namespace Rezervise.Application.Features.Appointments.Commands.RescheduleAppoint
                         cancellationToken: token,
                         bufferMinutes: business.AppointmentBufferMinutes);
 
-                    if (hasConflict)
+                    if (hasConflict && (_capacity == null || !await _capacity.CanShare(service, employeeId, start, end,
+                        business.AppointmentBufferMinutes, appointment.GroupSize, appointment.Id, appointment.UserId, token)))
                         return Result<Guid>.Failure(Error.Conflict("Çalışanın bu saatte başka bir randevusu var."));
 
                     // 9. Kara liste tekrar kontrolü (bu işlemde yeni kayıt oluşturulmaz).
-                    if (await IsBlacklistedAsync(request.UserId, appointment.BusinessId, token))
+                    if (appointment.UserId is Guid customer && await IsBlacklistedAsync(customer, appointment.BusinessId, token))
                         return Result<Guid>.Failure(Error.BusinessRule(BlacklistMessage));
 
                     // 10. Aktif randevu limiti, yeniden planlanan randevu hariç.
                     var activeAppointmentCount = await CountActiveAppointmentsAsync(
-                        request.UserId, appointment.BusinessId, appointment.Id, now, token);
+                        appointment.UserId ?? Guid.Empty, appointment.BusinessId, appointment.Id, now, token, appointment.SeriesId);
 
                     if (activeAppointmentCount >= 2)
                         return Result<Guid>.Failure(
                             Error.BusinessRule("Aktif randevu limiti nedeniyle yeniden planlanamaz."));
 
                     // 11. Çalışan değişikliği kalıcı uygulanır; aynı çalışansa domain no-op yapar.
+                    if (_capacity != null && !await _capacity.CanMoveAsync(appointment,start,end,token))
+                        return Result<Guid>.Failure(Error.Conflict("Kaynak bu saatte uygun değil."));
                     var changedBy = request.RescheduledBy ?? "User";
                     if (request.NewEmployeeId.HasValue)
                         appointment.ReassignEmployee(request.NewEmployeeId.Value, changedBy, now);
@@ -226,7 +231,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.RescheduleAppoint
         {
             return await _blacklistRepository.ExistsAsync(
                 b => b.UserId == userId &&
-                     b.BusinessId == businessId &&
+                     b.BusinessId == businessId && b.RemovedAt == null &&
                      !b.IsDeleted,
                 cancellationToken);
         }
@@ -236,7 +241,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.RescheduleAppoint
             Guid businessId,
             Guid excludeAppointmentId,
             DateTime now,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, Guid? seriesId)
         {
             var appointments = await _appointmentRepository.FindAsync(
                 a => a.UserId == userId &&
@@ -248,7 +253,8 @@ namespace Rezervise.Application.Features.Appointments.Commands.RescheduleAppoint
                      !a.IsDeleted,
                 cancellationToken);
 
-            return appointments.Count;
+            return appointments.Where(a => seriesId == null || a.SeriesId != seriesId)
+                .Select(a => a.SeriesId ?? a.Id).Distinct().Count();
         }
     }
 }

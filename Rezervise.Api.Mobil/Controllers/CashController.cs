@@ -1,3 +1,5 @@
+using Rezervise.Api.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Cash.Commands.AddCashMovement;
 using Rezervise.Application.Features.Cash.Commands.CloseCashSession;
@@ -16,6 +18,7 @@ namespace Rezervise.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [RequireFeature(FeatureCodes.CashManagement)]
     [Authorize]
     public class CashController : ControllerBase
     {

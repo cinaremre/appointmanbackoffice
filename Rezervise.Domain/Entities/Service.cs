@@ -8,6 +8,7 @@ namespace Rezervise.Domain.Entities
 {
     public class Service : BaseEntity
     {
+        public int GroupCapacity { get; set; } = 1;
         public string Name { get; private set; }
         public string? Description { get; private set; }
 

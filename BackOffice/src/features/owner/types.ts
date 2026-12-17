@@ -82,7 +82,12 @@ export interface OwnerDashboardResponse {
 /** GET /owner/businesses/{id}/appointments öğesi; status sayısaldır. */
 export interface OwnerAppointmentListItem {
   id: string;
-  userId: string;
+  userId: string | null;
+  seriesId?: string;
+  guestName?: string;
+  groupSize: number;
+  finalPrice?: number;
+  currency?: string;
   employeeId: string;
   serviceId: string;
   appointmentDate: string;

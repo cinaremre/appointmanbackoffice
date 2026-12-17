@@ -15,10 +15,18 @@ namespace Rezervise.Application
         public static IServiceCollection AddApplicationServices(this IServiceCollection services)
         {
             // MediatR
+            services.AddScoped<Rezervise.Application.Features.Capacity.CapacityScope>();
+            services.AddScoped<Rezervise.Application.Features.Capacity.WaitlistSweep>();
+            services.AddScoped<Rezervise.Application.Features.Capacity.Rebooking>();
+            services.AddScoped<Rezervise.Application.Features.Capacity.ReengagementSweep>();
+            services.AddScoped<Rezervise.Application.Features.Capacity.BookingCapacity>();
+            services.AddScoped<Rezervise.Application.Features.Capacity.PublicAvailability>();
             services.AddMediatR(cfg =>
             {
                 cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly());
                 cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+                cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(FeatureGateBehavior<,>));
+                cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(CapacityAuditBehavior<,>));
             });
 
             // FluentValidation

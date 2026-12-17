@@ -19,8 +19,11 @@ namespace Rezervise.BackOffice.Api.Common
             {
                 "NOT_FOUND" or "SUBSCRIPTION_NOT_FOUND" => StatusCodes.Status404NotFound,
                 "CONFLICT" or "PROVIDER_NOT_CONFIGURED" or "PRICE_PERIOD_OVERLAP"
+                    or "FEATURE_QUOTA_EXCEEDED" or "ADDON_ALREADY_ACTIVE"
+                    or "ADDON_CANCEL_SCHEDULED" or "PLAN_CHANGE_BLOCKED"
                     => StatusCodes.Status409Conflict,
-                "FORBIDDEN" => StatusCodes.Status403Forbidden,
+                "FORBIDDEN" or "FEATURE_NOT_ENABLED" or "FEATURE_NOT_IN_PLAN"
+                    => StatusCodes.Status403Forbidden,
                 "UNAUTHORIZED" => StatusCodes.Status401Unauthorized,
                 "INTERNAL_ERROR" => StatusCodes.Status500InternalServerError,
                 _ => StatusCodes.Status400BadRequest

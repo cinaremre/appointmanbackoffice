@@ -172,7 +172,8 @@ namespace Rezervise.Domain.Entities
         public static SubscriptionPayment CreateRefund(
             SubscriptionPayment original,
             decimal refundAmount,
-            DateTime refundedAt)
+            DateTime refundedAt,
+            decimal? lineVatRate = null)
         {
             if (original is null)
                 throw new ArgumentNullException(nameof(original));
@@ -189,14 +190,15 @@ namespace Rezervise.Domain.Entities
             if (refundAmount > original.GrossAmount)
                 throw new DomainException("İade tutarı orijinal ödemeyi geçemez.");
 
-            var refundNet = Money.NetFromGross(refundAmount, original.VatRate);
+            var vatRate = lineVatRate ?? original.VatRate;
+            var refundNet = Money.NetFromGross(refundAmount, vatRate);
 
             var refund = new SubscriptionPayment(
                 original.BusinessId,
                 original.SubscriptionId,
                 original.PlanPriceId,
                 refundNet,
-                original.VatRate,
+                vatRate,
                 refundAmount,
                 original.Currency,
                 original.BillingPeriod,

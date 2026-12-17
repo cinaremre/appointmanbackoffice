@@ -36,6 +36,7 @@ namespace Rezervise.Application.Common.Authorization
 
         public const string FeatureRead = "feature.read";
         public const string FeatureOverride = "feature.override";
+        public const string FeatureManage = "feature.manage";
 
         public const string FinanceRead = "finance.read";
 
@@ -68,13 +69,14 @@ namespace Rezervise.Application.Common.Authorization
                     ServiceRead, ServiceUpdate, ServiceBulkUpdate,
                     AppointmentRead, AppointmentCancel, AppointmentOverride,
                     UserRead, UserManage,
-                    SubscriptionRead, FeatureRead, FinanceRead, StockRead, PackageRead,
+                    SubscriptionRead, SubscriptionUpdate, FeatureRead, FeatureOverride, FeatureManage,
+                    FinanceRead, StockRead, PackageRead,
                     NotificationRead, MarketingRead, ReportRead, AuditRead,
                     OperationsRead, OperationsManage
                 },
                 ["FinanceAdmin"] = new[]
                 {
-                    SubscriptionRead, SubscriptionUpdate, FeatureRead, FinanceRead,
+                    SubscriptionRead, FeatureRead, FinanceRead,
                     ReportRead, BusinessRead, AuditRead, OperationsRead
                 },
                 ["SupportAgent"] = new[]
@@ -108,8 +110,8 @@ namespace Rezervise.Application.Common.Authorization
                     BusinessRead, BusinessUpdate, BusinessSuspend, BusinessApprove,
                     CategoryRead, CategoryUpdate, ServiceRead, ServiceUpdate,
                     AppointmentRead, AppointmentCancel, UserRead, UserManage,
-                    SubscriptionRead, FeatureRead, FeatureOverride, FinanceRead,
-                    NotificationRead, MarketingRead, ReportRead, AuditRead,
+                    SubscriptionRead, SubscriptionUpdate, FeatureRead, FeatureOverride, FeatureManage,
+                    FinanceRead, NotificationRead, MarketingRead, ReportRead, AuditRead,
                     OperationsRead, OperationsManage
                 }
             };

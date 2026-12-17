@@ -5,11 +5,13 @@ using Rezervise.Domain.Entities;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.Interfaces;
 using MediatR;
+using Rezervise.Application.Features.Capacity;
 
 namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
 {
     public class GetAvailableSlotsQueryHandler : IRequestHandler<GetAvailableSlotsQuery, Result<List<AvailableSlotDto>>>
     {
+        private readonly BookingCapacity? _capacity;
         private const int SlotStepMinutes = 15;
 
         private readonly IRepository<Business> _businessRepository;
@@ -25,8 +27,9 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
             IRepository<Service> serviceRepository,
             IRepository<Appointment> appointmentRepository,
             IRepository<EmployeeSpecialWorkingHour> specialHourRepository,
-            IDateTimeService dateTimeService)
+            IDateTimeService dateTimeService, BookingCapacity? capacity = null)
         {
+            _capacity = capacity;
             _businessRepository = businessRepository;
             _employeeRepository = employeeRepository;
             _serviceRepository = serviceRepository;
@@ -69,7 +72,7 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
                 if (employee is null)
                     return Result<List<AvailableSlotDto>>.Failure(Error.NotFound("Çalışan", request.EmployeeId.ToString()));
 
-                if (!employee.IsActive)
+                if (!employee.IsActive || !employee.IsAvailableForBooking)
                     return Result<List<AvailableSlotDto>>.Failure(Error.BusinessRule("Çalışan aktif değil."));
 
                 if (employee.BusinessId != request.BusinessId)
@@ -137,6 +140,10 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
                 var bufferMinutes = business.AppointmentBufferMinutes;
 
                 // 11. Yerel duvar saatinde slot adayları oluştur; dönüş değerleri UTC olacak.
+                if (request.GroupSize < 1) return Result<List<AvailableSlotDto>>.Failure(Error.Validation("Kişi sayısı geçersiz."));
+                var prices = _capacity == null ? null : await _capacity.Prices(service,employee.Id,cancellationToken);
+                var limit = _capacity == null ? 1 : await _capacity.Limit(service, cancellationToken);
+                var resources = _capacity == null ? null : await _capacity.ResourceSeats(service, windowStartUtc, windowEndUtc, cancellationToken);
                 var slots = new List<AvailableSlotDto>();
                 var localSlotStart = date.Add(effectiveDay.StartTime);
                 var localWorkingEnd = date.Add(effectiveDay.EndTime);
@@ -166,16 +173,22 @@ namespace Rezervise.Application.Features.Appointments.Queries.GetAvailableSlots
                         bufferMinutes,
                         duration);
 
+                    var available = !hasConflict ? limit : BookingCapacity.Seats(existingAppointments, service.Id, slotStartUtc, slotEndUtc, bufferMinutes, limit);
+                    available = Math.Min(available, resources?.Invoke(slotStartUtc,slotEndUtc) ?? int.MaxValue);
                     var isAvailable = isWithinSchedule &&
                                       !isOnApprovedTimeOff &&
                                       !isClosedByBusiness &&
                                       !isPast &&
-                                      !hasConflict;
+                                      available >= request.GroupSize;
 
+                    var listPrice = service.PriceAmount * request.GroupSize;
+                    var discount = service.PriceAmount is decimal price ? (prices?.Invoke(slotStartUtc)?.Discount(price) ?? 0m) * request.GroupSize : (decimal?)null;
                     slots.Add(new AvailableSlotDto
                     {
+                        ListPrice = listPrice, DiscountAmount = discount, FinalPrice = listPrice - discount, Currency = service.PriceCurrency,
                         StartTime = slotStartUtc,
                         EndTime = slotEndUtc,
+                        RemainingCapacity = isAvailable ? available : 0,
                         IsAvailable = isAvailable
                     });
 

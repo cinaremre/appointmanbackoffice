@@ -55,12 +55,12 @@ namespace Rezervise.Application.Features.Owner.Appointments.Queries.GetMyAppoint
                 var toDate = request.ToDate;
 
                 // 3. Filtre: işletme + durum + tarih aralığı (dahil).
-                var appointments = await _appointmentRepository.FindAsync(
+                var appointments = await _appointmentRepository.FindWithIncludesAsync(
                     a => a.BusinessId == businessId
                         && !a.IsDeleted
                         && (status == null || a.Status == status)
                         && (fromDate == null || a.AppointmentDate >= fromDate)
-                        && (toDate == null || a.AppointmentDate <= toDate),
+                        && (toDate == null || a.AppointmentDate <= toDate), new[] { "ResourceAssignments" },
                     cancellationToken);
 
                 // 4. En yeni randevu önce; karışıklığı önlemek için Id sırası.
@@ -76,6 +76,12 @@ namespace Rezervise.Application.Features.Owner.Appointments.Queries.GetMyAppoint
                     {
                         Id = a.Id,
                         UserId = a.UserId,
+                        SeriesId = a.SeriesId,
+                        GuestName = a.UserId == null ? a.GuestFirstName + " " + a.GuestLastName : null,
+                        ResourceIds = a.ResourceAssignments.Where(x => !x.IsDeleted).Select(x => x.ResourceId).ToArray(),
+                        GroupSize = a.GroupSize,
+                        FinalPrice = a.FinalPrice,
+                        Currency = a.Currency,
                         EmployeeId = a.EmployeeId,
                         ServiceId = a.ServiceId,
                         AppointmentDate = a.AppointmentDate,

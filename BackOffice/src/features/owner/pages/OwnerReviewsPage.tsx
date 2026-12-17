@@ -1,3 +1,5 @@
+import { ReviewResponse } from "./OwnerCapacityPage";
+import { useOwnerFeatures } from "./capacityApi";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Box, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
@@ -44,8 +46,11 @@ export function OwnerReviewsPage() {
     enabled: businessId !== "",
   });
 
+  const features=useOwnerFeatures(businessId);
+  const canReply=features.data?.some(f=>f.code==="REVIEW_REPLY"&&f.isEnabled);
   const columns: DataTableColumn<OwnerReviewListItem>[] = [
     { key: "customerId", header: "Müşteri", render: (row) => <GuidText value={row.customerId} /> },
+    { key:"reply",header:"Yanıt",render:row=>canReply&&!row.isHidden?<ReviewResponse id={businessId} review={row.id}/>:"—" },
     { key: "rating", header: "Puan", render: (row) => row.rating.toFixed(1) },
     { key: "comment", header: "Yorum", render: (row) => row.comment ?? "-" },
     {

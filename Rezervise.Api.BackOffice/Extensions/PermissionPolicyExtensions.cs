@@ -39,6 +39,7 @@ namespace Rezervise.BackOffice.Api.Extensions
                 Register(options, AdminPermissions.SubscriptionUpdate);
                 Register(options, AdminPermissions.FeatureRead);
                 Register(options, AdminPermissions.FeatureOverride);
+                Register(options, AdminPermissions.FeatureManage);
                 Register(options, AdminPermissions.FinanceRead);
                 Register(options, AdminPermissions.NotificationRead);
                 Register(options, AdminPermissions.NotificationRetry);

@@ -124,6 +124,21 @@ public class CreateAppointmentCommandHandlerTests
         Assert.Equal("CONFLICT", result.Error!.Code);
     }
 
+    [Fact]
+    public async Task SeriesLimit_ShouldSkipWithoutBlacklistingCustomer()
+    {
+        var active = new[] { 1, 2 }.Select(day => new Appointment(Guid.NewGuid(), CustomerId,
+            BusinessId, ServiceId, EmployeeId, LocalTenUtc.AddDays(day), null, validateDate: false)).ToArray();
+        var sut = CreateSut(null, appointments: active);
+        var command = NewCommand(LocalTenUtc);
+        command.SeriesId = Guid.NewGuid();
+
+        var result = await sut.Handle(command, CancellationToken.None);
+
+        Assert.Equal("CONFLICT", result.Error?.Code);
+        Assert.Contains("Aktif randevu", result.Error!.Message);
+    }
+
     private static CreateAppointmentCommand NewCommand(DateTime appointmentDateUtc) => new()
     {
         UserId = CustomerId,
@@ -154,10 +169,11 @@ public class CreateAppointmentCommandHandlerTests
         EmployeeSpecialWorkingHour? specialHour,
         Employee? employee = null,
         Business? business = null,
-        FakeBookingGuard? guard = null)
+        FakeBookingGuard? guard = null,
+        Appointment[]? appointments = null)
     {
         return new CreateAppointmentCommandHandler(
-            new FakeRepository<Appointment>(),
+            new FakeRepository<Appointment>(appointments ?? Array.Empty<Appointment>()),
             new FakeRepository<Business>(new[] { business ?? CreateBusiness() }),
             new FakeRepository<Service>(new[] { TestData.NewService(BusinessId, ServiceId, 30) }),
             new FakeRepository<Employee>(new[] { employee ?? CreateEmployee() }),

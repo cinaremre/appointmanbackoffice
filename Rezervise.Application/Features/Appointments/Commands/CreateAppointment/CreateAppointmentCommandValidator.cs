@@ -19,6 +19,7 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         {
             _dateTimeService = dateTimeService;
 
+            RuleFor(x => x.GroupSize).InclusiveBetween(1,1000).WithMessage("Kişi sayısı 1–1000 arasında olmalıdır.");
             RuleFor(x => x.BusinessId)
                 .NotEmpty()
                 .WithMessage("İşletme ID boş olamaz.");

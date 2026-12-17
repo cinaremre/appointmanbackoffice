@@ -43,6 +43,15 @@ namespace Rezervise.Application.Features.Appointments.Commands.CreateAppointment
         /// </summary>
         public string? GuestPhoneNumber { get; set; }
 
+        public int GroupSize { get; set; } = 1;
+        [JsonIgnore]
+        public Guid? SeriesId { get; set; }
+        [JsonIgnore]
+        internal Guid? WalkInId { get; set; }
+        [JsonIgnore]
+        internal Guid? WaitlistOfferId { get; set; }
+        [JsonIgnore]
+        internal Guid? ProposalId { get; set; }
         public Guid BusinessId { get; set; }
         public Guid ServiceId { get; set; }
         public Guid EmployeeId { get; set; }

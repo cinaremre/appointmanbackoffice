@@ -4,6 +4,9 @@ namespace Rezervise.Application.Common.DTOs
 {
     public class BusinessDto
     {
+        public DateTime? NextAvailableAt { get; set; }
+        public double? DistanceKm { get; set; }
+        public string? AppointmentPolicy { get; set; }
         public Guid Id { get; set; }
         public string Name { get; set; }
         public string? Description { get; set; }

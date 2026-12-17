@@ -83,6 +83,11 @@ namespace Rezervise.Application.Common.Interfaces
         /// <summary>Sistem ayarından varsayılan trial gün sayısı.</summary>
         Task<int> GetDefaultTrialDaysAsync(CancellationToken cancellationToken = default);
 
+        /// <summary>Fiyat dökümü listesinden toplam net/KDV/dahil tutarı hesaplar.</summary>
+        PriceBreakdown CalculateTotals(
+            IEnumerable<PriceBreakdown> lines,
+            string currency = Money.DefaultCurrency);
+
         /// <summary>
         /// İşletmenin geçerli aboneliğine göre personel limitini döndürür.
         /// Abonelik veya plan yoksa null döner.

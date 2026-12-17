@@ -3,6 +3,7 @@ using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Owner.Common;
 using Rezervise.Application.Features.Subscriptions.Common;
+using Rezervise.Domain.Common;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
@@ -39,6 +40,10 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
         private readonly ICurrentUserService _currentUser;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IDateTimeService _dateTime;
+        private readonly IRepository<SubscriptionPaymentLine>? _paymentLineRepository;
+        private readonly IRepository<BusinessFeatureAddOn>? _addOnRepository;
+        private readonly IRepository<FeatureDefinition>? _featureRepository;
+        private readonly IRepository<PlanFeature>? _planFeatureRepository;
 
         public PurchaseSubscriptionCommandHandler(
             IRepository<Business> businessRepository,
@@ -49,7 +54,11 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
             IPaymentProvider paymentProvider,
             ICurrentUserService currentUser,
             IUnitOfWork unitOfWork,
-            IDateTimeService dateTime)
+            IDateTimeService dateTime,
+            IRepository<SubscriptionPaymentLine>? paymentLineRepository = null,
+            IRepository<BusinessFeatureAddOn>? addOnRepository = null,
+            IRepository<FeatureDefinition>? featureRepository = null,
+            IRepository<PlanFeature>? planFeatureRepository = null)
         {
             _businessRepository = businessRepository;
             _planRepository = planRepository;
@@ -60,6 +69,10 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
             _currentUser = currentUser;
             _unitOfWork = unitOfWork;
             _dateTime = dateTime;
+            _paymentLineRepository = paymentLineRepository;
+            _addOnRepository = addOnRepository;
+            _featureRepository = featureRepository;
+            _planFeatureRepository = planFeatureRepository;
         }
 
         public async Task<Result<PurchaseSubscriptionResultDto>> Handle(
@@ -135,11 +148,13 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
 
                 // 2. Aynı plan için mevcut kayıt varsa dönem yenilenir; yoksa yeni kayıt.
                 BusinessSubscription subscription;
+                var isRenewal = false;
 
                 if (latest is not null
                     && latest.PlanId == plan.Id
                     && latest.Status != EnumSubscriptionStatus.Expired)
                 {
+                    isRenewal = true;
                     subscription = latest;
                     subscription.StartNewPeriod(periodStart, periodEnd);
                     subscription.Activate(periodStart, periodEnd);
@@ -167,13 +182,116 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
                     await _subscriptionRepository.AddAsync(subscription, cancellationToken);
                 }
 
+                // Dönem yenilemede aktif add-on'lar plan satırıyla aynı ödemeye eklenir.
+                var addOnsToBill = new List<BusinessFeatureAddOn>();
+                var coveredOnSuccess = new List<BusinessFeatureAddOn>();
+                var addOnsToExpire = new List<BusinessFeatureAddOn>();
+
+                if (isRenewal && _addOnRepository is not null)
+                {
+                    var activeAddOns = await _addOnRepository.FindAsync(
+                        a => a.BusinessId == request.BusinessId
+                            && !a.IsDeleted
+                            && (a.Status == BusinessFeatureAddOnStatus.Active
+                                || a.Status == BusinessFeatureAddOnStatus.CoveredByPlan),
+                        cancellationToken);
+
+                    var includedFeatureIds = new HashSet<Guid>();
+                    if (_planFeatureRepository is not null)
+                    {
+                        var planFeatures = await _planFeatureRepository.FindAsync(
+                            p => p.PlanId == plan.Id && p.IsEnabled && !p.IsDeleted,
+                            cancellationToken);
+                        includedFeatureIds = planFeatures.Select(p => p.FeatureId).ToHashSet();
+                    }
+
+                    foreach (var addOn in activeAddOns)
+                    {
+                        if (addOn.CancelAtPeriodEnd)
+                        {
+                            addOnsToExpire.Add(addOn);
+                            continue;
+                        }
+                        if (addOn.Status == BusinessFeatureAddOnStatus.CoveredByPlan)
+                        {
+                            if (includedFeatureIds.Contains(addOn.FeatureId))
+                                continue;
+
+                            // Yeni dönemde plan kapsamı dışında kalan eklenti yeniden faturalanır.
+
+                            addOnsToBill.Add(addOn);
+                            continue;
+                        }
+
+                        if (includedFeatureIds.Contains(addOn.FeatureId))
+                        {
+                            // Üst plan kapsamına giren eklenti bu dönem faturalanmaz.
+                            coveredOnSuccess.Add(addOn);
+                            continue;
+                        }
+
+                        addOnsToBill.Add(addOn);
+                    }
+                }
+
+                var featureNames = new Dictionary<Guid, string>();
+
+                if (addOnsToBill.Count > 0 && _featureRepository is not null)
+                {
+                    var features = await _featureRepository.FindAsync(
+                        f => !f.IsDeleted,
+                        cancellationToken);
+
+                    featureNames = features.ToDictionary(f => f.Id, f => f.Name);
+                }
+
+                var lineInputs = new List<(
+                    SubscriptionPaymentLineType Type,
+                    string Description,
+                    int Quantity,
+                    decimal UnitNetAmount,
+                    decimal VatRate,
+                    Guid? FeatureId,
+                    Guid? AddOnId)>
+                {
+                    (SubscriptionPaymentLineType.Plan, plan.Name, 1, price.NetAmount, price.VatRate, null, null)
+                };
+
+                foreach (var addOn in addOnsToBill)
+                {
+                    var featureName = featureNames.TryGetValue(addOn.FeatureId, out var name)
+                        ? name
+                        : "Eklenti";
+
+                    lineInputs.Add((
+                        SubscriptionPaymentLineType.AddOn,
+                        $"{featureName} ({addOn.BillingPeriod})",
+                        addOn.NextQuantity ?? addOn.Quantity,
+                        addOn.UnitNetAmount,
+                        addOn.VatRate,
+                        addOn.FeatureId,
+                        addOn.Id));
+                }
+
+                var lineBreakdowns = lineInputs.Select(line =>
+                {
+                    var lineNet = Money.Round(line.UnitNetAmount * line.Quantity);
+                    var lineVat = Money.VatFromNet(lineNet, line.VatRate);
+                    var lineGross = Money.Round(lineNet + lineVat);
+
+                    return new PriceBreakdown(
+                        lineNet, line.VatRate, lineVat, lineGross, price.Currency);
+                }).ToList();
+
+                var totals = _pricing.CalculateTotals(lineBreakdowns, price.Currency);
+
                 var payment = new SubscriptionPayment(
                     request.BusinessId,
                     subscription.Id,
                     price.Id,
-                    price.NetAmount,
-                    price.VatRate,
-                    price.GrossAmount,
+                    totals.NetAmount,
+                    totals.VatRate,
+                    totals.GrossAmount,
                     price.Currency,
                     request.BillingPeriod,
                     periodStart,
@@ -182,12 +300,31 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
 
                 await _paymentRepository.AddAsync(payment, cancellationToken);
 
+                var savedLines = new List<SubscriptionPaymentLine>();
+                if (_paymentLineRepository is not null)
+                {
+                    foreach (var input in lineInputs)
+                    {
+                        var paymentLine = new SubscriptionPaymentLine(
+                            payment.Id,
+                            input.Type,
+                            input.Description,
+                            input.Quantity,
+                            input.UnitNetAmount,
+                            input.VatRate,
+                            input.FeatureId,
+                            input.AddOnId);
+                        savedLines.Add(paymentLine);
+                        await _paymentLineRepository.AddAsync(paymentLine, cancellationToken);
+                    }
+                }
+
                 // 3. Sağlayıcı çağrısı: hata sonuçtur, istisna değil.
                 var charge = await _paymentProvider.ChargeAsync(
                     new PaymentChargeRequest(
                         request.BusinessId,
                         subscription.Id,
-                        price.GrossAmount,
+                        totals.GrossAmount,
                         price.Currency,
                         $"SUB-{subscription.Id:N}-{now:yyyyMMddHHmmss}",
                         $"{plan.Name} / {request.BillingPeriod}"),
@@ -218,12 +355,34 @@ namespace Rezervise.Application.Features.Subscriptions.Commands.PurchaseSubscrip
                     periodStart,
                     periodEnd);
 
+                if (_addOnRepository is not null)
+                {
+                    foreach (var addOn in addOnsToBill)
+                    {
+                        if (addOn.Status == BusinessFeatureAddOnStatus.CoveredByPlan) addOn.Reactivate(now);
+                        addOn.RenewPeriod(periodEnd);
+                        await _addOnRepository.UpdateAsync(addOn, cancellationToken);
+                    }
+
+                    foreach (var covered in coveredOnSuccess)
+                    {
+                        covered.MarkCoveredByPlan(now);
+                        await _addOnRepository.UpdateAsync(covered, cancellationToken);
+                    }
+
+                    foreach (var addOn in addOnsToExpire)
+                    {
+                        addOn.Expire(now);
+                        await _addOnRepository.UpdateAsync(addOn, cancellationToken);
+                    }
+                }
+
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return Result<PurchaseSubscriptionResultDto>.Success(new PurchaseSubscriptionResultDto
                 {
                     Subscription = SubscriptionMapping.ToSummary(subscription, plan, now),
-                    Payment = SubscriptionMapping.ToPayment(payment),
+                    Payment = SubscriptionMapping.ToPayment(payment, savedLines),
                     StartedTrial = false
                 });
             }

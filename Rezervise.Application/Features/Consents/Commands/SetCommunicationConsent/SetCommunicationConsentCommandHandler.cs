@@ -47,7 +47,13 @@ namespace Rezervise.Application.Features.Consents.Commands.SetCommunicationConse
                     return Result<Guid>.Failure(Error.NotFound("İşletme", request.BusinessId.ToString()));
 
                 // 2. Yetki: izin kaydı işletme sahibi veya platform yöneticisi tarafından yapılır.
-                if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
+                if (request.Purpose == EnumConsentPurpose.AutomaticRebooking)
+                {
+                    if (!_currentUser.IsAuthenticated || _currentUser.UserId != request.CustomerId ||
+                        request.Channel != EnumConsentChannel.Email || request.Source != "api")
+                        return Result<Guid>.Failure(Error.Forbidden("Otomatik randevu iznini yalnızca müşteri değiştirebilir."));
+                }
+                else if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
                     return Result<Guid>.Failure(Error.Unauthorized("Bu işletmenin iletişim izinlerini düzenleme yetkiniz yok."));
 
                 // 3. Kaynak doğrulaması.

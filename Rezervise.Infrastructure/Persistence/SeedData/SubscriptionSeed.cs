@@ -112,6 +112,10 @@ namespace Rezervise.Infrastructure.Persistence.SeedData
 
             // Seed ile sisteme ilk yüklenen işletmelere 1 yıllık paket tanımı.
             await SeedBusinessSubscriptionsAsync(context, logger, now);
+
+            // P0-1: özellik tanımları, plan matrisi, add-on fiyatları ve
+            // mevcut işletmeler için 12 aylık geriye dönük uyum override'ları.
+            await FeatureSeed.SeedAsync(context, logger);
         }
 
         /// <summary>

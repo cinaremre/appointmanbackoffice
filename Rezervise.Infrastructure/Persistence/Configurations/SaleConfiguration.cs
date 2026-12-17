@@ -58,6 +58,8 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
 
             builder.HasIndex(x => x.BusinessId);
             builder.HasIndex(x => x.AppointmentId);
+            builder.HasIndex(x => new { x.BusinessId, x.AppointmentId }).IsUnique()
+                .HasFilter("[AppointmentId] IS NOT NULL AND [IsDeleted] = 0 AND [Status] <> 2");
             builder.HasIndex(x => x.CustomerId);
             builder.HasIndex(x => x.Status);
 

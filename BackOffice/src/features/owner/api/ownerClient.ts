@@ -25,6 +25,20 @@ export interface OwnerPagination {
 
 function readProblem(body: unknown, status: number): ProblemDetails {
   if (body && typeof body === "object") {
+    if (
+      "error" in body &&
+      body.error &&
+      typeof body.error === "object" &&
+      "message" in body.error &&
+      typeof body.error.message === "string"
+    ) {
+      return {
+        ...body,
+        status,
+        title: body.error.message,
+        detail: body.error.message,
+      };
+    }
     return body as ProblemDetails;
   }
   return { status, title: "Bilinmeyen hata." };
@@ -41,14 +55,24 @@ async function parseBody(response: Response): Promise<unknown> {
 /** Tam yol owner isteği: envelope çözümlenir, hatalarda ApiError atilir. */
 export async function ownerRequest<T>(
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: {
+    method?: string;
+    body?: unknown;
+    signal?: AbortSignal;
+    key?: string;
+  } = {},
 ): Promise<AdminEnvelope<T>> {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...authHeaders(),
+    ...(options.key ? { "Idempotency-Key": options.key } : {}),
+    ...(method === "POST" && /\/(addons|recurring-series)(\?|$)/.test(path)
+      ? { "Idempotency-Key": crypto.randomUUID() }
+      : {}),
   };
-  const body = options.body === undefined ? undefined : JSON.stringify(options.body);
+  const body =
+    options.body === undefined ? undefined : JSON.stringify(options.body);
 
   const response = await fetch(`${OWNER_BASE_URL}${path}`, {
     method,
@@ -65,7 +89,10 @@ export async function ownerRequest<T>(
 }
 
 /** Tekil owner kaynağı: data alanını döndürür. */
-export async function ownerGetItem<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function ownerGetItem<T>(
+  path: string,
+  signal?: AbortSignal,
+): Promise<T> {
   const envelope = await ownerRequest<T>(path, { signal });
   return envelope.data as T;
 }
@@ -90,13 +117,19 @@ export async function ownerGetList<T>(
 }
 
 /** Owner POST mutation: iceriksiz basarida data null olabilir. */
-export async function ownerPostItem<T>(path: string, body?: unknown): Promise<T | null> {
+export async function ownerPostItem<T>(
+  path: string,
+  body?: unknown,
+): Promise<T | null> {
   const envelope = await ownerRequest<T>(path, { method: "POST", body });
   return envelope.data;
 }
 
 /** Owner PUT mutation (tam güncelleme). */
-export async function ownerPutItem<T>(path: string, body?: unknown): Promise<T | null> {
+export async function ownerPutItem<T>(
+  path: string,
+  body?: unknown,
+): Promise<T | null> {
   const envelope = await ownerRequest<T>(path, { method: "PUT", body });
   return envelope.data;
 }
@@ -108,7 +141,10 @@ export async function ownerDeleteItem<T>(path: string): Promise<T | null> {
 }
 
 /** Owner PATCH mutation. */
-export async function ownerPatchItem<T>(path: string, body?: unknown): Promise<T | null> {
+export async function ownerPatchItem<T>(
+  path: string,
+  body?: unknown,
+): Promise<T | null> {
   const envelope = await ownerRequest<T>(path, { method: "PATCH", body });
   return envelope.data;
 }
@@ -120,6 +156,7 @@ export async function ownerPatchItem<T>(path: string, body?: unknown): Promise<T
 export function useOwnedBusinesses() {
   return useQuery({
     queryKey: ["owner", "businesses", "list"],
-    queryFn: ({ signal }) => ownerGetList<OwnedBusinessListItem>("/businesses", signal),
+    queryFn: ({ signal }) =>
+      ownerGetList<OwnedBusinessListItem>("/businesses", signal),
   });
 }

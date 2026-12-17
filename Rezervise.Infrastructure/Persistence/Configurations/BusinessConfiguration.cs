@@ -9,6 +9,11 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
         public override void Configure(EntityTypeBuilder<Business> builder)
         {
             base.Configure(builder);
+            builder.Property(x => x.MaxCandidates).HasDefaultValue(3);
+            builder.Property(x => x.SmsSpendLimit).HasPrecision(18,2);
+            builder.Property(x => x.WhatsAppSpendLimit).HasPrecision(18,2);
+            builder.Property(x => x.WaitlistPriority).HasMaxLength(20).HasDefaultValue("FIFO");
+            builder.Property(x => x.OfferTtlMinutes).HasDefaultValue(10);
 
             builder.ToTable("Businesses");
 
