@@ -24,6 +24,20 @@ public class CapacityOpenApiTests
         var root = path.Replace("pricing/rules","");
         foreach (var route in new[] { "walkin/{id}/book", "reports/margins", "recurring-series/{id}", "policy/blacklist", "messaging/test-send" })
             Assert.Contains(root+route,swagger.Paths.Keys);
-        if (assembly == "Rezervise.Api.Mobil") Assert.Contains("/api/v2/messaging/receipts",swagger.Paths.Keys);
+        if (assembly == "Rezervise.Api.Mobil")
+        {
+            Assert.Contains("/api/v2/messaging/receipts", swagger.Paths.Keys);
+            Assert.Contains("/api/app/update-check", swagger.Paths.Keys);
+            var updateCheck = swagger.Paths["/api/app/update-check"].Operations.Values.Single();
+            Assert.NotNull(updateCheck.Parameters);
+            Assert.Contains(updateCheck.Parameters!, p => p.Name == "platform");
+            Assert.Contains(updateCheck.Parameters!, p => p.Name == "version");
+            Assert.Contains("200", updateCheck.Responses.Keys);
+            Assert.Contains("400", updateCheck.Responses.Keys);
+        }
+        else
+        {
+            Assert.Contains("/api/v1/admin/app-update-policies", swagger.Paths.Keys);
+        }
     }
 }

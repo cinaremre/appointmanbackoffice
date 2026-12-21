@@ -116,6 +116,9 @@ namespace Rezervise.Infrastructure.Persistence.Context
         // ===== Backoffice toplu işlemleri (Modül 10) =====
         public DbSet<BulkOperation> BulkOperations { get; set; }
 
+        // ===== Mobil uygulama sürüm kuralları =====
+        public DbSet<AppUpdatePolicy> AppUpdatePolicies { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

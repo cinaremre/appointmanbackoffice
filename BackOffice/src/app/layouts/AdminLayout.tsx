@@ -19,6 +19,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import RateReviewIcon from "@mui/icons-material/RateReview";
 import StorefrontIcon from "@mui/icons-material/Storefront";
+import SystemUpdateAltIcon from "@mui/icons-material/SystemUpdateAlt";
 import { AppBar, Box, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Toolbar, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -73,6 +74,7 @@ const ADMIN_MENU: MenuGroup[] = [
       { label: "Bildirimler", path: "/notifications", permission: PERMISSIONS.notificationRead, icon: <NotificationsActiveIcon /> },
       { label: "Pazarlama", path: "/marketing", permission: PERMISSIONS.marketingRead, icon: <CampaignIcon /> },
       { label: "İşler", path: "/operations", permission: PERMISSIONS.operationsRead, icon: <AssessmentIcon /> },
+      { label: "Uygulama Güncelleme", path: "/app-update", permission: PERMISSIONS.appUpdateRead, icon: <SystemUpdateAltIcon /> },
       { label: "Audit Log", path: "/audit", permission: PERMISSIONS.auditRead, icon: <HistoryIcon /> },
     ],
   },

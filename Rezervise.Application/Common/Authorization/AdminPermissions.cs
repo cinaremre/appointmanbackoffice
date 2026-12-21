@@ -55,6 +55,9 @@ namespace Rezervise.Application.Common.Authorization
         public const string OperationsRead = "operations.read";
         public const string OperationsManage = "operations.manage";
 
+        public const string AppUpdateRead = "app_update.read";
+        public const string AppUpdateManage = "app_update.manage";
+
         /// <summary>
         /// Rol -> permission eşlemesi. SuperAdmin bilinçli olarak matriste
         /// tutulmaz: policy çözümleyici SuperAdmin'i her zaman geçerli sayar.
@@ -72,7 +75,8 @@ namespace Rezervise.Application.Common.Authorization
                     SubscriptionRead, SubscriptionUpdate, FeatureRead, FeatureOverride, FeatureManage,
                     FinanceRead, StockRead, PackageRead,
                     NotificationRead, MarketingRead, ReportRead, AuditRead,
-                    OperationsRead, OperationsManage
+                    OperationsRead, OperationsManage,
+                    AppUpdateRead, AppUpdateManage
                 },
                 ["FinanceAdmin"] = new[]
                 {
@@ -112,7 +116,8 @@ namespace Rezervise.Application.Common.Authorization
                     AppointmentRead, AppointmentCancel, UserRead, UserManage,
                     SubscriptionRead, SubscriptionUpdate, FeatureRead, FeatureOverride, FeatureManage,
                     FinanceRead, NotificationRead, MarketingRead, ReportRead, AuditRead,
-                    OperationsRead, OperationsManage
+                    OperationsRead, OperationsManage,
+                    AppUpdateRead, AppUpdateManage
                 }
             };
 

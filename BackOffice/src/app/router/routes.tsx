@@ -29,6 +29,7 @@ const SubscriptionsPage = lazy(() => import("../../features/subscriptions/pages/
 const FinancePage = lazy(() => import("../../features/finance/pages/FinancePage").then((m) => ({ default: m.FinancePage })));
 const MarketingPage = lazy(() => import("../../features/marketing/pages/MarketingPage").then((m) => ({ default: m.MarketingPage })));
 const OperationsPage = lazy(() => import("../../features/operations/pages/OperationsPage").then((m) => ({ default: m.OperationsPage })));
+const AppUpdatePage = lazy(() => import("../../features/app-update/pages/AppUpdatePage").then((m) => ({ default: m.AppUpdatePage })));
 const AuditPage = lazy(() => import("../../features/audit/pages/AuditPage").then((m) => ({ default: m.AuditPage })));
 
 export const router = createBrowserRouter([
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
       { path: "finance", element: <RequirePermission permission={PERMISSIONS.financeRead}><FinancePage /></RequirePermission> },
       { path: "marketing", element: <RequirePermission permission={PERMISSIONS.marketingRead}><MarketingPage /></RequirePermission> },
       { path: "operations", element: <RequirePermission permission={PERMISSIONS.operationsRead}><OperationsPage /></RequirePermission> },
+      { path: "app-update", element: <RequirePermission permission={PERMISSIONS.appUpdateRead}><AppUpdatePage /></RequirePermission> },
       { path: "audit", element: <RequirePermission permission={PERMISSIONS.auditRead}><AuditPage /></RequirePermission> },
     ],
   },

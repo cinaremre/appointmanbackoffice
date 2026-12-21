@@ -34,6 +34,8 @@ export const PERMISSIONS = {
   reportRead: "report.read",
   auditRead: "audit.read",
   operationsRead: "operations.read",
+  appUpdateRead: "app_update.read",
+  appUpdateManage: "app_update.manage",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -70,6 +72,8 @@ const PLATFORM_ADMIN: Permission[] = [
   PERMISSIONS.stockRead, PERMISSIONS.packageRead, PERMISSIONS.notificationRead,
   PERMISSIONS.marketingRead, PERMISSIONS.reportRead, PERMISSIONS.auditRead,
   PERMISSIONS.operationsRead,
+  PERMISSIONS.appUpdateRead,
+  PERMISSIONS.appUpdateManage,
 ];
 
 export const ROLE_PERMISSIONS: Record<string, (Permission | OwnerPermission)[]> = {
@@ -107,6 +111,7 @@ export const ROLE_PERMISSIONS: Record<string, (Permission | OwnerPermission)[]> 
     PERMISSIONS.subscriptionRead, PERMISSIONS.featureRead, PERMISSIONS.featureOverride, PERMISSIONS.featureManage, PERMISSIONS.financeRead,
     PERMISSIONS.notificationRead, PERMISSIONS.marketingRead, PERMISSIONS.reportRead, PERMISSIONS.auditRead,
     PERMISSIONS.operationsRead,
+    PERMISSIONS.appUpdateRead, PERMISSIONS.appUpdateManage,
   ],
   // İşletme sahibi: yalnızca owner portal uçları (kendi işletmesi).
   BusinessOwner: Object.values(OWNER_PERMISSIONS),

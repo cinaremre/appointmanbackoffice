@@ -51,6 +51,8 @@ namespace Rezervise.BackOffice.Api.Extensions
                 Register(options, AdminPermissions.AuditRead);
                 Register(options, AdminPermissions.OperationsRead);
                 Register(options, AdminPermissions.OperationsManage);
+                Register(options, AdminPermissions.AppUpdateRead);
+                Register(options, AdminPermissions.AppUpdateManage);
             });
 
             services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
