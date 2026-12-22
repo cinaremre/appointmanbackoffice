@@ -26,14 +26,13 @@ namespace Rezervise.Infrastructure.Services.Push
             _logger = logger;
 
             // FirebaseApp process genelinde tektir; varsa yeniden kullanılır.
-            var app = FirebaseApp.DefaultInstance
+            _ = FirebaseApp.DefaultInstance
                 ?? FirebaseApp.Create(
                     new AppOptions
                     {
                         Credential = GoogleCredential.FromFile(settings.ServiceAccountPath),
                         ProjectId = settings.ProjectId
-                    },
-                    name: null);
+                    });
         }
 
         /// <inheritdoç />
