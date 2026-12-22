@@ -65,6 +65,8 @@ services:
       - Push__Enabled=${PUSH_ENABLED:-true}
       - Push__ProjectId=${FCM_PROJECT_ID:-rezervise-b9fe1}
       - Push__ServiceAccountPath=/app/secrets/fcm-service-account.json
+      # Push worker her birkaç saniyede kuyruğu sorgular; EF sorgu logu sel olmasin.
+      - Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Warning
     volumes:
       - ./secrets/fcm-service-account.json:/app/secrets/fcm-service-account.json:ro
     # Container, host'taki cPanel exim'e SMTPS (465) ile baglanir. TLS sertifikasinin
