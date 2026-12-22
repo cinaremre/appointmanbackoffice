@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Extensions.Configuration;
 
 namespace Rezervise.Application.Common.Models
@@ -24,9 +23,6 @@ namespace Rezervise.Application.Common.Models
         /// </summary>
         public string? ServiceAccountPath { get; set; }
 
-        /// <summary>Kuyruk kapasitesi; doluysa yeni bildirim reddedilir ve loğlanır.</summary>
-        public int QueueCapacity { get; set; } = 500;
-
         /// <summary>FCM gönderimi için gereken yapılandırma tam mi?</summary>
         public bool HasFcmConfiguration =>
             Enabled
@@ -44,8 +40,7 @@ namespace Rezervise.Application.Common.Models
             {
                 Enabled = ReadBool(configuration, "Enabled"),
                 ProjectId = ReadString(configuration, "ProjectId"),
-                ServiceAccountPath = ReadString(configuration, "ServiceAccountPath"),
-                QueueCapacity = ReadInt(configuration, "QueueCapacity", 500)
+                ServiceAccountPath = ReadString(configuration, "ServiceAccountPath")
             };
         }
 
@@ -59,14 +54,6 @@ namespace Rezervise.Application.Common.Models
         {
             var value = configuration[$"{SectionName}:{key}"];
             return bool.TryParse(value, out var parsed) && parsed;
-        }
-
-        private static int ReadInt(IConfiguration configuration, string key, int fallback)
-        {
-            var value = configuration[$"{SectionName}:{key}"];
-            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0
-                ? parsed
-                : fallback;
         }
     }
 }

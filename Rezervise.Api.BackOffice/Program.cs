@@ -41,7 +41,6 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddSharedInfrastructure(
     builder.Configuration,
     builder.Environment.IsDevelopment());
-builder.Services.AddHostedService<Rezervise.Api.BackOffice.Services.PushBackgroundService>();
 builder.Services.AddSingleton<Rezervise.Application.Common.Interfaces.ILocalizationService, BackOfficeLocalizationService>();
 
 // ===== Yönetici kimliği: claim'lerden çözelir, gövdeye güvenilmez =====

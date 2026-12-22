@@ -65,7 +65,7 @@ namespace Rezervise.Infrastructure.Services.Push
                     response,
                     message.UserId);
 
-                return PushSendResult.Ok;
+                return PushSendResult.Accepted(response);
             }
             catch (FirebaseMessagingException ex)
                 when (ex.MessagingErrorCode == MessagingErrorCode.Unregistered

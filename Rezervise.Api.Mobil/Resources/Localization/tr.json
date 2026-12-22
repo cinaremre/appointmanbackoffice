@@ -200,6 +200,11 @@
     "ForgotFailed": "Şifre sıfırlama kodu gönderilirken bir hata oluştu.",
     "ResetFailed": "Şifre sıfırlanırken bir hata oluştu."
   },
+  "DeviceToken": {
+    "TokenRequired": "Cihaz bildirim anahtarı boş olamaz.",
+    "TokenLength": "Cihaz bildirim anahtarı 40-512 karakter olmalıdır.",
+    "PlatformRequired": "Cihaz bildirim anahtarı ile birlikte geçerli bir platform (0=Android, 1=iOS) gönderilmelidir."
+  },
   "Concurrency": {
     "SlotTaken": "Bu saat aralığında zaten bir randevu bulunuyor.",
     "RowVersionMismatch": "Kayıt başka bir işlem tarafından değiştirildi. Lütfen tekrar deneyin.",

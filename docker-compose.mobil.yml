@@ -60,6 +60,13 @@ services:
       - Email__ResendCooldownMinutes=${EMAIL_RESEND_COOLDOWN_MINUTES:-3}
       # Telefon OTP yeniden gonderim bekleme suresi (saniye): 180 = 3 dakika.
       - Otp__ResendCooldownSeconds=${OTP_RESEND_COOLDOWN_SECONDS:-180}
+      # FCM push: service account anahtari repoda DEGIL; sunucuda ./secrets altinda
+      # tutulur ve salt okunur olarak baglanir. Dosya yoksa log modunda calisir.
+      - Push__Enabled=${PUSH_ENABLED:-true}
+      - Push__ProjectId=${FCM_PROJECT_ID:-rezervise-b9fe1}
+      - Push__ServiceAccountPath=/app/secrets/fcm-service-account.json
+    volumes:
+      - ./secrets/fcm-service-account.json:/app/secrets/fcm-service-account.json:ro
     # Container, host'taki cPanel exim'e SMTPS (465) ile baglanir. TLS sertifikasinin
     # CN'i bu hostname oldugu icin adres bu sekilde verilip host gateway'e yonlendirilir.
     extra_hosts:

@@ -171,7 +171,7 @@ public sealed partial class Messaging
             x.CustomerId == recipient.Id && x.Channel == EnumConsentChannel.Push && !x.IsDeleted, ct)).Any()))
         {
             foreach (var device in await db.Repository<DeviceToken>().FindAsync(d => d.UserId == recipient.Id && d.IsActive && !d.IsDeleted, ct))
-                accepted |= push.TryEnqueue(new Common.Models.PushMessage { UserId = recipient.Id, Token = device.Token, Title = b.Name, Body = body });
+                accepted |= await push.EnqueueAsync(new Common.Models.PushMessage { UserId = recipient.Id, Token = device.Token, Title = b.Name, Body = body }, ct);
         }
         if (b.FreeChannelsFirst && accepted) return true;
         foreach (var channel in new[] { "Sms", "WhatsApp" })

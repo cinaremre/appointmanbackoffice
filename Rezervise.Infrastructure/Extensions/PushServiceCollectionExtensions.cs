@@ -1,5 +1,6 @@
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Models;
+using Rezervise.Application.Common.Services;
 using Rezervise.Infrastructure.Services.Push;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,13 +9,16 @@ using Microsoft.Extensions.Logging;
 namespace Rezervise.Infrastructure.Extensions
 {
     /// <summary>
-    /// Push bildirim hattının kayıt yardımcıları (SMS/e-posta desenleri ile uyumlu).
+    /// Push bildirim hattının kayıt yardımcıları. Kuyruk veritabanındadır
+    /// (<see cref="PushOutboxQueue"/>); gönderimi <see cref="PushDispatcher"/>
+    /// yapar ve Mobil host'taki arka plan servisi tarafından çalıştırılır.
     /// </summary>
     public static class PushServiceCollectionExtensions
     {
         /// <summary>
-        /// FCM ayarlarını, push kuyruğunu ve seçilen taşımayı kaydeder.
-        /// Yapılandırma tam değilse log taşıması kullanılır; uygulama asla patlamaz.
+        /// FCM ayarlarını, kalıcı kuyruğu ve seçilen taşımayı kaydeder.
+        /// FCM yapılandırması veya service account dosyası eksikse log taşıması
+        /// kullanılır; uygulama asla başlangıçta patlamaz.
         /// </summary>
         public static IServiceCollection AddPushInfrastructure(
             this IServiceCollection services,
@@ -26,20 +30,28 @@ namespace Rezervise.Infrastructure.Extensions
             var settings = PushSettings.FromConfiguration(configuration);
             services.AddSingleton(settings);
 
-            // Kuyruk: tek instance hem yazar hem okur tarafına servis edilir.
-            services.AddSingleton<PushQueue>();
-            services.AddSingleton<IPushQueue>(sp => sp.GetRequiredService<PushQueue>());
-            services.AddSingleton<IPushQueueReader>(sp => sp.GetRequiredService<PushQueue>());
+            services.AddScoped<IPushQueue, PushOutboxQueue>();
+            services.AddScoped<IPushDispatcher, PushDispatcher>();
 
-            if (settings.HasFcmConfiguration)
+            if (settings.HasFcmConfiguration && File.Exists(settings.ServiceAccountPath))
             {
                 services.AddSingleton<IPushNotificationSender, FcmPushNotificationSender>();
             }
             else
             {
                 services.AddSingleton<IPushNotificationSender>(sp =>
-                    new LogPushNotificationSender(
-                        sp.GetRequiredService<ILogger<LogPushNotificationSender>>()));
+                {
+                    var logger = sp.GetRequiredService<ILogger<LogPushNotificationSender>>();
+
+                    if (settings.HasFcmConfiguration)
+                    {
+                        logger.LogError(
+                            "FCM service account dosyası bulunamadı: {Path}. Push log modunda çalışıyor.",
+                            settings.ServiceAccountPath);
+                    }
+
+                    return new LogPushNotificationSender(logger);
+                });
             }
 
             return services;

@@ -200,6 +200,11 @@
     "ForgotFailed": "An error occurred while sending the password reset code.",
     "ResetFailed": "An error occurred while resetting the password."
   },
+  "DeviceToken": {
+    "TokenRequired": "The device push token cannot be empty.",
+    "TokenLength": "The device push token must be between 40 and 512 characters.",
+    "PlatformRequired": "A valid platform (0=Android, 1=iOS) must be sent together with the device push token."
+  },
   "Concurrency": {
     "SlotTaken": "An appointment already exists for this time slot.",
     "RowVersionMismatch": "The record was modified by another operation. Please try again.",

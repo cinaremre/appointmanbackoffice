@@ -377,6 +377,9 @@ FodyWeavers.xsd
 .env
 .env.local
 secrets.json
+# FCM service account anahtari: yalnizca sunucuda (/opt/AppointMan/secrets) bulunur.
+secrets/
+*fcm-service-account*.json
 appsettings.*.local.json
 *.pfx
 *.snk

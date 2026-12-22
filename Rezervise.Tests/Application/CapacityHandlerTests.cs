@@ -191,7 +191,7 @@ public sealed class CapacityHandlerTests
         public string Open(string message) => message;
         public Delivery Response = new(true);
         public bool Enabled(string channel) => true;
-        public bool TryEnqueue(PushMessage message) => true;
+        public Task<bool> EnqueueAsync(PushMessage message, CancellationToken cancellationToken = default) => Task.FromResult(true);
         public Task<Delivery> Send(string channel, string phone, string template, string text, CancellationToken ct)
         {
             Count++;

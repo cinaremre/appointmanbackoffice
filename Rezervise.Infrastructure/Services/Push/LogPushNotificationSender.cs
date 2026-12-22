@@ -30,7 +30,7 @@ namespace Rezervise.Infrastructure.Services.Push
                 message.Body,
                 message.Token.Length > 12 ? message.Token[..12] : message.Token);
 
-            return Task.FromResult(PushSendResult.Ok);
+            return Task.FromResult(PushSendResult.Accepted(null));
         }
     }
 }

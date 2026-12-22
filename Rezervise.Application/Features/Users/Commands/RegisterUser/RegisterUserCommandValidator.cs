@@ -77,6 +77,20 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
                 .WithMessage(localizer.Get("Address.DistrictIdInvalid"));
 
             // Dil kodu isteğe bağlıdır; boş ise domain varsayılanı ("tr") uygulanır.
+            RuleFor(x => x.FcmToken)
+                .Must(token => string.IsNullOrWhiteSpace(token)
+                               || (token.Trim().Length >= 40 && token.Trim().Length <= 512))
+                .WithMessage(localizer.Get("DeviceToken.TokenLength"));
+
+            RuleFor(x => x.FcmPlatform)
+                .NotNull()
+                .WithMessage(localizer.Get("DeviceToken.PlatformRequired"))
+                .When(x => !string.IsNullOrWhiteSpace(x.FcmToken));
+
+            RuleFor(x => x.FcmPlatform)
+                .Must(platform => platform is null || Enum.IsDefined(typeof(EnumDevicePlatform), platform.Value))
+                .WithMessage(localizer.Get("DeviceToken.PlatformRequired"));
+
             RuleFor(x => x.LanguageCode)
                 .Must(code => string.IsNullOrWhiteSpace(code)
                               || code.Trim().ToLowerInvariant() is "tr" or "en")

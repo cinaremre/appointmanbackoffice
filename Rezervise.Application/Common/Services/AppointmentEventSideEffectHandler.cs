@@ -84,14 +84,14 @@ namespace Rezervise.Application.Common.Services
 
             foreach (var token in tokens)
             {
-                _pushQueue.TryEnqueue(new PushMessage
+                await _pushQueue.EnqueueAsync(new PushMessage
                 {
                     Token = token.Token,
                     UserId = user.Id,
                     Title = plan.Subject,
                     // HTML gövdeden etiketleri soyarak kısa bildirim metni üret.
                     Body = ToPlainBody(plan.HtmlBody)
-                });
+                }, cancellationToken);
             }
         }
 

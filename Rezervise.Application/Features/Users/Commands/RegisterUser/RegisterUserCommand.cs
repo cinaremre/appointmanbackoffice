@@ -29,5 +29,15 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
         // Kullanıcının tercih ettiği dil kodu ("tr" / "en").
         // Boş gelirse varsayılan "tr" kullanılır.
         public string? LanguageCode { get; set; }
+
+        /// <summary>
+        /// Mobil cihazın FCM push token'i (opsiyonel). Gönderildiğinde kayıt
+        /// sırasında bu kullanıcıya cihaz kaydı da oluşturulur; böylece ilk
+        /// girişten itibaren bildirim alınabilir.
+        /// </summary>
+        public string? FcmToken { get; set; }
+
+        /// <summary>Cihaz platformu (0=Android, 1=iOS). <see cref="FcmToken"/> ile birlikte gönderilmelidir.</summary>
+        public Rezervise.Domain.Enums.EnumDevicePlatform? FcmPlatform { get; set; }
     }
 }

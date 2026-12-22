@@ -495,7 +495,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("AppointmentResource", (string)null);
+                    b.ToTable("AppointmentResource");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.AutoPaymentMandate", b =>
@@ -1525,7 +1525,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasIndex("Processed", "FromLocal");
 
-                    b.ToTable("CalendarChange", (string)null);
+                    b.ToTable("CalendarChange");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.CampaignSpend", b =>
@@ -2104,7 +2104,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("ConfirmationToken", (string)null);
+                    b.ToTable("ConfirmationToken");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.ConsentHistory", b =>
@@ -3217,7 +3217,7 @@ namespace Rezervise.Infrastructure.Migrations
                     b.HasIndex("BusinessId", "FeatureId")
                         .IsUnique();
 
-                    b.ToTable("FeatureTrial", (string)null);
+                    b.ToTable("FeatureTrial");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.FeatureUsage", b =>
@@ -3641,7 +3641,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0 AND [AppointmentId] IS NOT NULL");
 
-                    b.ToTable("MessageLog", (string)null);
+                    b.ToTable("MessageLog");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.MessageTemplate", b =>
@@ -3689,7 +3689,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("MessageTemplate", (string)null);
+                    b.ToTable("MessageTemplate");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.Neighborhood", b =>
@@ -3996,7 +3996,7 @@ namespace Rezervise.Infrastructure.Migrations
                     b.HasIndex("BusinessId", "Channel", "PhoneHash")
                         .IsUnique();
 
-                    b.ToTable("PhoneOptOut", (string)null);
+                    b.ToTable("PhoneOptOut");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.PlanFeature", b =>
@@ -4124,7 +4124,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasIndex("BusinessId");
 
-                    b.ToTable("PriceRule", (string)null);
+                    b.ToTable("PriceRule");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.Product", b =>
@@ -4205,6 +4205,90 @@ namespace Rezervise.Infrastructure.Migrations
                     b.ToTable("Products", (string)null);
                 });
 
+            modelBuilder.Entity("Rezervise.Domain.Entities.PushNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DataJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("LockedUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NextAttemptAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_PushNotifications_UserId");
+
+                    b.HasIndex("Status", "NextAttemptAtUtc")
+                        .HasDatabaseName("IX_PushNotifications_Status_NextAttemptAtUtc");
+
+                    b.ToTable("PushNotifications", (string)null);
+                });
+
             modelBuilder.Entity("Rezervise.Domain.Entities.RebookProposal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4257,7 +4341,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasIndex("BusinessId", "CustomerId", "ExpiresAt");
 
-                    b.ToTable("RebookProposal", (string)null);
+                    b.ToTable("RebookProposal");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.RecoveredSlot", b =>
@@ -4390,7 +4474,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0 AND [RequestKey] IS NOT NULL");
 
-                    b.ToTable("RecurringAppointmentSeries", (string)null);
+                    b.ToTable("RecurringAppointmentSeries");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.ReengagementAttempt", b =>
@@ -4501,7 +4585,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("Referral", (string)null);
+                    b.ToTable("Referral");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.ReleasedSlot", b =>
@@ -4550,7 +4634,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasIndex("BusinessId", "Closed", "SlotStart");
 
-                    b.ToTable("ReleasedSlot", (string)null);
+                    b.ToTable("ReleasedSlot");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.Resource", b =>
@@ -4598,7 +4682,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasIndex("BusinessId");
 
-                    b.ToTable("Resource", (string)null);
+                    b.ToTable("Resource");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.Review", b =>
@@ -4711,7 +4795,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("ReviewReply", (string)null);
+                    b.ToTable("ReviewReply");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.Sale", b =>
@@ -5246,7 +5330,7 @@ namespace Rezervise.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("ServiceResource", (string)null);
+                    b.ToTable("ServiceResource");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.StockMovement", b =>
@@ -6238,7 +6322,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                     b.HasIndex("BusinessId", "Status");
 
-                    b.ToTable("WalkInEntry", (string)null);
+                    b.ToTable("WalkInEntry");
                 });
 
             modelBuilder.Entity("Rezervise.Domain.Entities.WorkingHour", b =>
@@ -6446,7 +6530,7 @@ namespace Rezervise.Infrastructure.Migrations
                             b1.HasIndex("CityId", "DistrictId")
                                 .HasDatabaseName("IX_Businesses_CityId_DistrictId");
 
-                            b1.ToTable("Businesses", (string)null);
+                            b1.ToTable("Businesses");
 
                             b1.WithOwner()
                                 .HasForeignKey("BusinessId");
@@ -6489,7 +6573,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                                     b2.HasKey("AddressBusinessId");
 
-                                    b2.ToTable("Businesses", (string)null);
+                                    b2.ToTable("Businesses");
 
                                     b2.WithOwner()
                                         .HasForeignKey("AddressBusinessId");
@@ -6511,7 +6595,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                             b1.HasKey("BusinessId");
 
-                            b1.ToTable("Businesses", (string)null);
+                            b1.ToTable("Businesses");
 
                             b1.WithOwner()
                                 .HasForeignKey("BusinessId");
@@ -6538,7 +6622,7 @@ namespace Rezervise.Infrastructure.Migrations
 
                             b1.HasKey("BusinessId");
 
-                            b1.ToTable("Businesses", (string)null);
+                            b1.ToTable("Businesses");
 
                             b1.WithOwner()
                                 .HasForeignKey("BusinessId");

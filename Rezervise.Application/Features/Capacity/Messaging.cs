@@ -206,7 +206,7 @@ public sealed partial class Messaging(IUnitOfWork db, IFeatureAccessService feat
                     HtmlBody = System.Net.WebUtility.HtmlEncode(body)
                 });
                 foreach (var device in await db.Repository<DeviceToken>().FindAsync(d => d.UserId == user.Id && d.IsActive && !d.IsDeleted, ct))
-                    delivered |= push.TryEnqueue(new PushMessage { UserId = user.Id, Token = device.Token, Title = "Randevu teyidi", Body = body });
+                    delivered |= await push.EnqueueAsync(new PushMessage { UserId = user.Id, Token = device.Token, Title = "Randevu teyidi", Body = body }, ct);
             }
             foreach (var channel in new[] { "Sms", "WhatsApp" })
             {

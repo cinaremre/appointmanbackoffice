@@ -26,6 +26,7 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
         private readonly IOtpCodeService _otpCodeService;
         private readonly ISmsCodeSender _smsCodeSender;
         private readonly IDateTimeService _dateTimeService;
+        private readonly IRepository<DeviceToken>? _deviceTokens;
 
         /// <summary>Telefon tekilliğini sağlayan veritabanı index adı.</summary>
         private const string PhoneIndexName = "UX_Users_PhoneNumber";
@@ -42,7 +43,8 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
             ILocalizationService localizationService,
             IOtpCodeService otpCodeService,
             ISmsCodeSender smsCodeSender,
-            IDateTimeService dateTimeService)
+            IDateTimeService dateTimeService,
+            IRepository<DeviceToken>? deviceTokens = null)
         {
             _userRepository = userRepository;
             _unitOfWork = unitOfWork;
@@ -53,6 +55,7 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
             _otpCodeService = otpCodeService;
             _smsCodeSender = smsCodeSender;
             _dateTimeService = dateTimeService;
+            _deviceTokens = deviceTokens;
         }
 
         public async Task<Result<Guid>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
@@ -129,6 +132,9 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
                 await _userRepository.AddAsync(user, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+                // 7b. Üyelikle gelen FCM token'i bu kullanıcının cihaz kaydına yazılır.
+                await RegisterDeviceTokenAsync(user, request, cancellationToken);
+
                 // 8. E-posta doğrulama token'i. Ham değer yalnızca e-postada yer alır;
                 //    veritabanında SHA-256 hash'i saklanır ve token tek kullanımlıktır.
                 //    E-postası olmayan kullanıcılarda doğrulanacak adres yoktur;
@@ -184,6 +190,35 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
             {
                 return Result<Guid>.Failure(Error.Internal("User.RegisterFailed", ex.Message));
             }
+        }
+
+        /// <summary>
+        /// Üyelik sırasında gelen FCM token'ini kullanıcıya bağlı cihaz kaydı olarak
+        /// yazar. Aynı token başka bir hesapta kayıtlıysa (cihaz hesap değiştirdi)
+        /// eski kayıt pasifleştirilir; böylece bildirimler iki hesaba gitmez.
+        /// </summary>
+        private async Task RegisterDeviceTokenAsync(User user, RegisterUserCommand request, CancellationToken cancellationToken)
+        {
+            if (_deviceTokens is null
+                || string.IsNullOrWhiteSpace(request.FcmToken)
+                || request.FcmPlatform is null)
+                return;
+
+            var token = request.FcmToken.Trim();
+            var now = _dateTimeService.UtcNow;
+
+            var otherAccounts = await _deviceTokens.FindAsync(
+                d => d.Token == token && d.UserId != user.Id && !d.IsDeleted,
+                cancellationToken);
+
+            foreach (var device in otherAccounts)
+                device.Deactivate();
+
+            await _deviceTokens.AddAsync(
+                new DeviceToken(user.Id, token, request.FcmPlatform.Value, now),
+                cancellationToken);
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         /// <summary>

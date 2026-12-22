@@ -92,7 +92,7 @@ public sealed class CapacityScenarioTests(Xunit.Abstractions.ITestOutputHelper o
         public string Seal(string message) => message;
         public string Open(string message) => message;
         public bool Enabled(string channel) => true;
-        public bool TryEnqueue(PushMessage message) => false;
+        public Task<bool> EnqueueAsync(PushMessage message, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task<Delivery> Send(string channel, string phone, string template, string text, CancellationToken ct)
             => Task.FromResult(++Attempts == 1 ? new Delivery(false, Retry: true) : new Delivery(true, "confirmed"));
     }

@@ -141,7 +141,7 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Commands.TriggerPri
 
                     foreach (var token in tokens)
                     {
-                        var enqueued = _pushQueue.TryEnqueue(new PushMessage
+                        var enqueued = await _pushQueue.EnqueueAsync(new PushMessage
                         {
                             Token = token.Token,
                             UserId = business.OwnerId,
@@ -152,7 +152,7 @@ namespace Rezervise.Application.Features.Admin.Subscriptions.Commands.TriggerPri
                                 ["type"] = "subscription.price_change",
                                 ["planId"] = plan.Id.ToString()
                             }
-                        });
+                        }, cancellationToken);
 
                         if (enqueued)
                             notifiedCount++;

@@ -60,10 +60,10 @@ public class SubscriptionBillingTests
     {
         public List<PushMessage> Messages { get; } = new();
 
-        public bool TryEnqueue(PushMessage message)
+        public Task<bool> EnqueueAsync(PushMessage message, CancellationToken cancellationToken = default)
         {
             Messages.Add(message);
-            return true;
+            return Task.FromResult(true);
         }
     }
 
