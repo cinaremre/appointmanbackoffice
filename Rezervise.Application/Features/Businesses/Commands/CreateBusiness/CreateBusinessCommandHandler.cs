@@ -1,6 +1,7 @@
 using Rezervise.Application.Common.Authorization;
 using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
+using Rezervise.Domain.Common;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.Exceptions;
@@ -199,9 +200,41 @@ namespace Rezervise.Application.Features.Businesses.Commands.CreateBusiness
                     await _subscriptionRepository.AddAsync(subscription, cancellationToken);
                 }
 
-                // 9. Kaydet
+                // 9. Benzersiz web adresi (slug) üret ve kaydet. Aynı isimden
+                //    birden fazla işletme olabilir; çakışmada -2, -3 ... eklenir.
+                //    Eş zamanlı oluşturmada unique index ihlali yakalanıp bir
+                //    sonraki aday denenir.
+                var slugPrefix = BusinessSlug.GetCollisionPrefix(request.Name);
+                var attemptedSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                async Task<string> ResolveSlugAsync()
+                {
+                    var existing = await _businessRepository.FindAsync(
+                        b => b.Slug.StartsWith(slugPrefix),
+                        cancellationToken);
+
+                    return BusinessSlug.GenerateUnique(
+                        request.Name,
+                        existing.Select(b => b.Slug).Concat(attemptedSlugs));
+                }
+
+                business.SetSlug(await ResolveSlugAsync());
                 await _businessRepository.AddAsync(business, cancellationToken);
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                for (var attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        await _unitOfWork.SaveChangesAsync(cancellationToken);
+                        break;
+                    }
+                    catch (DuplicateKeyException ex)
+                        when (ex.IndexName == "UX_Businesses_Slug" && attempt < 8)
+                    {
+                        attemptedSlugs.Add(business.Slug);
+                        business.SetSlug(await ResolveSlugAsync());
+                    }
+                }
 
                 return Result<Guid>.Success(business.Id);
             }

@@ -186,6 +186,20 @@
     "RegisterFailed": "An error occurred while registering the user.",
     "LanguageUpdateFailed": "An error occurred while updating the language preference."
   },
+  "PasswordReset": {
+    "PhoneNumberRequired": "Phone number is required.",
+    "InvalidPhoneNumber": "Invalid phone number.",
+    "CodeRequired": "Password reset code is required.",
+    "InvalidCode": "The password reset code is invalid.",
+    "CodeExpired": "The password reset code has expired. Please request a new code.",
+    "CodeAlreadyUsed": "The password reset code has already been used. Please request a new code.",
+    "TooManyAttempts": "Too many failed attempts. Please request a new code.",
+    "SmsRateLimited": "Please wait {0} seconds before requesting another password reset code.",
+    "NewPasswordRequired": "New password is required.",
+    "WeakPassword": "New password must be 8-128 characters long and contain at least one uppercase letter, one lowercase letter, one digit and one special character.",
+    "ForgotFailed": "An error occurred while sending the password reset code.",
+    "ResetFailed": "An error occurred while resetting the password."
+  },
   "Concurrency": {
     "SlotTaken": "An appointment already exists for this time slot.",
     "RowVersionMismatch": "The record was modified by another operation. Please try again.",

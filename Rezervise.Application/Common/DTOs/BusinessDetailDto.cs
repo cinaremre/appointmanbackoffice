@@ -11,6 +11,13 @@ public class BusinessDetailDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>İşletmenin benzersiz web adresi (ör. "deniz-erkek-kuaforu").</summary>
+    public string Slug { get; set; } = string.Empty;
+
+    /// <summary>Slug ve yapılandırılmış kök URL'den oluşan paylaşılabilir adres.</summary>
+    public string PublicUrl { get; set; } = string.Empty;
+
     public string? Description { get; set; }
     public EnumBusinessType BusinessType { get; set; }
     public AddressDto? Address { get; set; }

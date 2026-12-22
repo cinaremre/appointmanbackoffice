@@ -19,6 +19,8 @@ public static class TestData
 
         // Test verisi varsayılan olarak backoffice onayından geçmiş işletmeyi
         // temsil eder; onay bekleyen senaryolar approved:false ile kurulur.
+        business.SetSlug($"test-isletmesi-{business.Id:N}");
+
         if (approved)
             business.Approve();
 

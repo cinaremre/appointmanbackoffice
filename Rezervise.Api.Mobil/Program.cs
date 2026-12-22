@@ -212,6 +212,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.OperationFilter<Rezervise.Api.Shared.CapacityOperationFilter>();
+    options.SchemaFilter<Rezervise.Api.Shared.EnumDocumentationSchemaFilter>();
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Rezervise API", Version = "v1" });
 
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme

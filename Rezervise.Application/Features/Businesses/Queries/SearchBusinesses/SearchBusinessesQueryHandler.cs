@@ -1,5 +1,6 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Helpers;
+using Rezervise.Application.Common.Models;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Common;
 using Rezervise.Domain.Entities;
@@ -18,12 +19,14 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<City> _cityRepository;
         private readonly IRepository<BusinessCategory> _businessCategoryRepository;
+        private readonly PublicUrlOptions _publicUrl;
 
         public SearchBusinessesQueryHandler(
             IRepository<Business> businessRepository,
             IRepository<User> userRepository,
             IRepository<City> cityRepository,
-            IRepository<BusinessCategory> businessCategoryRepository, ISender? sender = null, IDateTimeService? clock = null, Rezervise.Application.Features.Capacity.PublicAvailability? availability = null)
+            IRepository<BusinessCategory> businessCategoryRepository, ISender? sender = null, IDateTimeService? clock = null, Rezervise.Application.Features.Capacity.PublicAvailability? availability = null,
+            PublicUrlOptions? publicUrl = null)
         {
             _availability = availability;
             _businessRepository = businessRepository;
@@ -32,6 +35,7 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
             _userRepository = userRepository;
             _cityRepository = cityRepository;
             _businessCategoryRepository = businessCategoryRepository;
+            _publicUrl = publicUrl ?? new PublicUrlOptions();
         }
 
         public async Task<Result<List<BusinessDto>>> Handle(SearchBusinessesQuery request, CancellationToken cancellationToken)
@@ -222,6 +226,8 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinesses
                     DistanceKm = Distance(b),
                     AppointmentPolicy = b.AppointmentPolicy,
                     Name = b.Name,
+                    Slug = b.Slug,
+                    PublicUrl = _publicUrl.BuildUrl(b.Slug),
                     Description = b.Description,
                     BusinessType = b.BusinessType,
                     Address = b.Address?.GetFullAddress() ?? string.Empty,

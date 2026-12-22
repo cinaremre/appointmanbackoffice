@@ -33,6 +33,8 @@ namespace Rezervise.Infrastructure.Extensions
             services.AddSingleton(options);
 
             services.AddSingleton<IOtpCodeService, OtpCodeService>();
+            services.AddSingleton<IPasswordResetCodeService, PasswordResetCodeService>();
+            services.AddSingleton<IPasswordResetRequestLimiter, PasswordResetRequestLimiter>();
 
             // Kod gövdesi yalnızca Development ortamında loğlanır.
             services.AddSingleton<ISmsCodeSender>(sp => new LogSmsCodeSender(

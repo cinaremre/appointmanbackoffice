@@ -9,6 +9,7 @@ using Rezervise.Application.Features.Businesses.Commands.DeactivateBusiness;
 using Rezervise.Application.Features.Businesses.Commands.UpdateBusiness;
 using Rezervise.Application.Features.Businesses.Queries.GetBusinessById;
 using Rezervise.Application.Features.Businesses.Queries.GetBusinessesByOwner;
+using Rezervise.Application.Features.Businesses.Queries.GetPublicBusinessBySlug;
 using Rezervise.Application.Features.Businesses.Queries.SearchBusinesses;
 using Rezervise.Application.Features.Businesses.Queries.SearchBusinessesByService;
 using MediatR;
@@ -212,6 +213,28 @@ namespace Rezervise.Api.Controllers
             };
 
             var result = await _mediator.Send(query);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return NotFound(result);
+        }
+
+        /// <summary>
+        /// Benzersiz web adresine (slug) göre herkese açık işletme profilini getirir.
+        /// Anonim erişime açıktır; yalnızca aktif, backoffice onaylı ve silinmemiş
+        /// işletmelerin public bilgilerini döner. Bulunamayan veya herkese açık
+        /// olmayan işletmelerde 404 döner.
+        /// </summary>
+        /// <param name="slug">İşletme slug değeri (ör. "deniz-erkek-kuaforu").</param>
+        [HttpGet("by-slug/{slug}")]
+        [HttpGet("/api/businesses/by-slug/{slug}")]
+        [AllowAnonymous]
+        [ProducesResponseType(typeof(Result<PublicBusinessProfileDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<PublicBusinessProfileDto>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetPublicBySlug(string slug)
+        {
+            var result = await _mediator.Send(new GetPublicBusinessBySlugQuery { Slug = slug });
 
             if (result.IsSuccess)
                 return Ok(result);

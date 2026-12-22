@@ -1,5 +1,6 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Helpers;
+using Rezervise.Application.Common.Models;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Interfaces;
@@ -11,11 +12,14 @@ namespace Rezervise.Application.Features.Businesses.Queries.GetBusinessesByOwner
     public class GetBusinessesByOwnerQueryHandler : IRequestHandler<GetBusinessesByOwnerQuery, Result<List<BusinessDto>>>
     {
         private readonly IRepository<Business> _businessRepository;
+        private readonly PublicUrlOptions _publicUrl;
 
         public GetBusinessesByOwnerQueryHandler(
-            IRepository<Business> businessRepository)
+            IRepository<Business> businessRepository,
+            PublicUrlOptions? publicUrl = null)
         {
             _businessRepository = businessRepository;
+            _publicUrl = publicUrl ?? new PublicUrlOptions();
         }
 
         public async Task<Result<List<BusinessDto>>> Handle(GetBusinessesByOwnerQuery request, CancellationToken cancellationToken)
@@ -45,6 +49,8 @@ namespace Rezervise.Application.Features.Businesses.Queries.GetBusinessesByOwner
                 {
                     Id = b.Id,
                     Name = b.Name,
+                    Slug = b.Slug,
+                    PublicUrl = _publicUrl.BuildUrl(b.Slug),
                     Description = b.Description,
                     BusinessType = b.BusinessType,
                     Address = b.Address?.GetFullAddress() ?? string.Empty,

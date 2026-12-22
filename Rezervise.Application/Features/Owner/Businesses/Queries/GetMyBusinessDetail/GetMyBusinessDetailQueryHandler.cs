@@ -1,4 +1,5 @@
 using Rezervise.Application.Common.Interfaces;
+using Rezervise.Application.Common.Models;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Owner.Common;
 using Rezervise.Domain.Entities;
@@ -21,6 +22,7 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IRepository<City> _cityRepository;
         private readonly ICurrentUserService _currentUser;
+        private readonly PublicUrlOptions _publicUrl;
 
         public GetMyBusinessDetailQueryHandler(
             IRepository<Business> businessRepository,
@@ -28,7 +30,8 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
             IRepository<Service> serviceRepository,
             IRepository<Appointment> appointmentRepository,
             IRepository<City> cityRepository,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            PublicUrlOptions? publicUrl = null)
         {
             _businessRepository = businessRepository;
             _employeeRepository = employeeRepository;
@@ -36,6 +39,7 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
             _appointmentRepository = appointmentRepository;
             _cityRepository = cityRepository;
             _currentUser = currentUser;
+            _publicUrl = publicUrl ?? new PublicUrlOptions();
         }
 
         public async Task<Result<OwnerBusinessDetailDto>> Handle(
@@ -88,6 +92,8 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
                 {
                     Id = business.Id,
                     Name = business.Name,
+                    Slug = business.Slug,
+                    PublicUrl = _publicUrl.BuildUrl(business.Slug),
                     Description = business.Description,
                     AppointmentBufferMinutes = business.AppointmentBufferMinutes,
                     IsActive = business.IsActive,

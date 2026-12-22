@@ -1,5 +1,6 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Interfaces;
+using Rezervise.Application.Common.Models;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Features.Admin.Common;
 using Rezervise.Domain.Entities;
@@ -18,13 +19,16 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinesse
     {
         private readonly IRepository<Business> _businessRepository;
         private readonly ICurrentUserService _currentUser;
+        private readonly PublicUrlOptions _publicUrl;
 
         public GetMyBusinessesQueryHandler(
             IRepository<Business> businessRepository,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            PublicUrlOptions? publicUrl = null)
         {
             _businessRepository = businessRepository;
             _currentUser = currentUser;
+            _publicUrl = publicUrl ?? new PublicUrlOptions();
         }
 
         public async Task<Result<AdminPagedResult<OwnerBusinessListItemDto>>> Handle(
@@ -61,6 +65,8 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinesse
                     {
                         Id = b.Id,
                         Name = b.Name,
+                        Slug = b.Slug,
+                        PublicUrl = _publicUrl.BuildUrl(b.Slug),
                         Description = b.Description,
                         IsActive = b.IsActive,
                         Rating = b.Rating,

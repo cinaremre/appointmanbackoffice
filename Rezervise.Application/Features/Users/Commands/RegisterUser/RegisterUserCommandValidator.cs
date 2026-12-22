@@ -25,15 +25,15 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
                 .MaximumLength(50)
                 .WithMessage(localizer.Get("Validation.LastNameMaxLength"));
 
-            // Müşteri (role 0) e-postası opsiyonel: boş/null geldiğinde kayıt olur.
-            // Telefon OTP ile giriş ve bildirimler telefon numarası üzerinden işler.
+            // E-posta tüm roller (işletme sahibi ve müşteri) için opsiyoneldir.
+            // Gönderildiğinde format ve maksimum uzunluk doğrulanır; boş/null
+            // değerler User.Email = null olarak kaydedilir.
             RuleFor(x => x.Email)
-                .NotEmpty()
-                .WithMessage(localizer.Get("Validation.EmailRequired"))
-                .When(x => x.Role != EnumUserRole.Customer)
                 .EmailAddress()
                 .WithMessage(localizer.Get("Validation.EmailInvalid"))
-                .When(x => x.Role != EnumUserRole.Customer);
+                .MaximumLength(255)
+                .WithMessage(localizer.Get("Validation.EmailMaxLength"))
+                .When(x => !string.IsNullOrWhiteSpace(x.Email));
 
             RuleFor(x => x.PhoneNumber)
                 .NotEmpty()

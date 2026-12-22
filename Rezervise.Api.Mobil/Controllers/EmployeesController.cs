@@ -72,7 +72,9 @@ namespace Rezervise.Api.Controllers
         }
 
         /// <summary>
-        /// Çalışanı aktif eder.
+        /// Çalışanı aktif eder. İşletme sahibinin kendi çalışan kaydı pasif
+        /// durumdayken de yeniden aktifleştirilebilir; diğer işten ayrılmış
+        /// personel için 409 Conflict ve EMPLOYEE_REACTIVATION_NOT_ALLOWED döner.
         /// </summary>
         [HttpPost("{id:guid}/activate")]
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status200OK)]
@@ -80,7 +82,7 @@ namespace Rezervise.Api.Controllers
         [ProducesResponseType(typeof(Result<Guid>), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Activate(Guid id, [FromBody] ActivateEmployeeCommand command)
         {
-            // ID ve sahip kimliği güvenilir kaynaklardan alınır.
+            // ID ve sahip kimligi guvenilir kaynaklardan alinir.
             if (ResolveCurrentUserId(out var userId) is { } unauthorized)
                 return unauthorized;
 

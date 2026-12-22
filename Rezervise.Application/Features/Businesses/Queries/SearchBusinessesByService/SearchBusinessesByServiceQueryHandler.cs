@@ -1,5 +1,6 @@
 using Rezervise.Application.Common.DTOs;
 using Rezervise.Application.Common.Helpers;
+using Rezervise.Application.Common.Models;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Interfaces;
@@ -17,6 +18,7 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinessesBySe
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<City> _cityRepository;
         private readonly IRepository<BusinessCategory> _businessCategoryRepository;
+        private readonly PublicUrlOptions _publicUrl;
 
         public SearchBusinessesByServiceQueryHandler(
             IRepository<Business> businessRepository,
@@ -24,7 +26,8 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinessesBySe
             IRepository<ServiceCategory> serviceCategoryRepository,
             IRepository<User> userRepository,
             IRepository<City> cityRepository,
-            IRepository<BusinessCategory> businessCategoryRepository)
+            IRepository<BusinessCategory> businessCategoryRepository,
+            PublicUrlOptions? publicUrl = null)
         {
             _businessRepository = businessRepository;
             _serviceRepository = serviceRepository;
@@ -32,6 +35,7 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinessesBySe
             _userRepository = userRepository;
             _cityRepository = cityRepository;
             _businessCategoryRepository = businessCategoryRepository;
+            _publicUrl = publicUrl ?? new PublicUrlOptions();
         }
 
         public async Task<Result<List<BusinessDto>>> Handle(
@@ -272,6 +276,8 @@ namespace Rezervise.Application.Features.Businesses.Queries.SearchBusinessesBySe
                 {
                     Id = b.Id,
                     Name = b.Name,
+                    Slug = b.Slug,
+                    PublicUrl = _publicUrl.BuildUrl(b.Slug),
                     Description = b.Description,
                     BusinessType = b.BusinessType,
                     Address = b.Address?.GetFullAddress() ?? string.Empty,

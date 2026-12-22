@@ -99,6 +99,29 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .HasDatabaseName("IX_Users_PhoneVerificationCodeHash")
                 .HasFilter("[PhoneVerificationCodeHash] IS NOT NULL");
 
+            // Güvenlik: şifre sıfırlama kodu da yalnızca SHA-256 hash'i olarak saklanır.
+            // Telefon doğrulama kodundan ayrı alanlarda tutulur (amaç ayrımı).
+            builder.Property(x => x.PasswordResetCodeHash)
+                .IsRequired(false)
+                .HasMaxLength(64);
+
+            builder.Property(x => x.PasswordResetCodeExpiresAt)
+                .IsRequired(false);
+
+            builder.Property(x => x.PasswordResetRequestedAt)
+                .IsRequired(false);
+
+            builder.Property(x => x.PasswordResetAttemptCount)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            builder.Property(x => x.PasswordResetCodeConsumedAt)
+                .IsRequired(false);
+
+            builder.HasIndex(x => x.PasswordResetCodeHash)
+                .HasDatabaseName("IX_Users_PasswordResetCodeHash")
+                .HasFilter("[PasswordResetCodeHash] IS NOT NULL");
+
             builder.Property(x => x.LastLoginDate)
                 .IsRequired(false);
 

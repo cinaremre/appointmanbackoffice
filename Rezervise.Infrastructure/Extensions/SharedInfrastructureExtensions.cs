@@ -1,4 +1,5 @@
 using Rezervise.Application.Common.Interfaces;
+using Rezervise.Application.Common.Models;
 using Rezervise.Domain.Interfaces;
 using Rezervise.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
@@ -29,6 +30,9 @@ namespace Rezervise.Infrastructure.Extensions
             IConfiguration configuration,
             bool isDevelopment)
         {
+            // Public işletme adresleri için kök URL (config: PublicUrl:BaseUrl).
+            services.AddSingleton(PublicUrlOptions.FromConfiguration(configuration));
+
             // E-posta: SMTP yoksa log taşıması.
             services.AddEmailInfrastructure(configuration, isDevelopment);
 

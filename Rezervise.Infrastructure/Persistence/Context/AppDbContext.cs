@@ -284,6 +284,8 @@ namespace Rezervise.Infrastructure.Persistence.Context
                     => "Bu saat aralığında zaten bir randevu var.",
                 "UX_Reviews_AppointmentId"
                     => "Bu randevu için zaten bir yorum yapılmış.",
+                "UX_Businesses_Slug"
+                    => "Bu işletme web adresi zaten kullanılıyor.",
                 "UX_BlacklistEntries_BusinessId_UserId"
                     => "Bu kullanıcı zaten kara listede.",
                 "UX_Favorites_UserId_BusinessId"

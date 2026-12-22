@@ -60,11 +60,12 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
             try
             {
                 // 1. Email kontrolü
-                //    Müşteri rolünde (role 0) e-posta boş/null geldiğinde User.Email null
-                //    olarak kalır; diğer rollerde validator zaten zorunluluk gerektirir.
-                var email = request.Role == EnumUserRole.Customer && string.IsNullOrWhiteSpace(request.Email)
+                //    Tüm rollerde e-posta opsiyoneldir: boş/null/whitespace
+                //    geldiğinde User.Email null olarak kalır. Gönderildiğinde
+                //    Email value object format doğrulamasını uygular.
+                var email = string.IsNullOrWhiteSpace(request.Email)
                     ? null
-                    : new Email(request.Email!);
+                    : new Email(request.Email);
 
                 // E-postasız müşteri kaydında email null'dır; "Email == null" sorgusu
                 // EF'te "Email IS NULL" olarak tercüme edilip önceki e-postasız müşteriyi
@@ -130,20 +131,28 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
 
                 // 8. E-posta doğrulama token'i. Ham değer yalnızca e-postada yer alır;
                 //    veritabanında SHA-256 hash'i saklanır ve token tek kullanımlıktır.
-                var rawVerificationToken = Guid.NewGuid().ToString("N");
+                //    E-postası olmayan kullanıcılarda doğrulanacak adres yoktur;
+                //    token üretilmez, akış telefon OTP doğrulaması üzerinden ilerler.
+                string? rawVerificationToken = null;
 
-                user.IssueEmailVerificationToken(
-                    RefreshTokenHasher.Hash(rawVerificationToken),
-                    DateTime.UtcNow.AddHours(_emailOptions.TokenLifetimeHours),
-                    DateTime.UtcNow);
+                if (user.Email is not null)
+                {
+                    rawVerificationToken = Guid.NewGuid().ToString("N");
 
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                    user.IssueEmailVerificationToken(
+                        RefreshTokenHasher.Hash(rawVerificationToken),
+                        DateTime.UtcNow.AddHours(_emailOptions.TokenLifetimeHours),
+                        DateTime.UtcNow);
+
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                }
 
                 _metrics.RecordUserRegistered(user.Role.ToString());
 
                 // 9. Doğrulama e-postası kuyruğa verilir; gönderim arka planda yapılır.
                 //    Gönderim hatası kaydı başarısız göstermemelidir.
-                TryQueueVerificationEmail(user, rawVerificationToken);
+                if (rawVerificationToken is not null)
+                    TryQueueVerificationEmail(user, rawVerificationToken);
 
                 // 10. Telefon doğrulama kodu üretilir ve gönderilir. OTP doğrulandığında
                 //     kullanıcı aktifleşir ve giriş yapabilir (e-posta doğrulaması korunur).

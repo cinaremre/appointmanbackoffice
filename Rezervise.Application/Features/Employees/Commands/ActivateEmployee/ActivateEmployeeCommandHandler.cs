@@ -31,40 +31,58 @@ namespace Rezervise.Application.Features.Employees.Commands.ActivateEmployee
         {
             try
             {
-                // 1. İşletme kontrolü
-                var business = await _businessRepository.GetByIdAsync(request.BusinessId, cancellationToken);
-                if (business is null)
-                    return Result<Guid>.Failure(Error.NotFound("İşletme", request.BusinessId.ToString()));
+                // 1. Çalışan kontrolü (çalışma saatleri sahip kaydı geri
+                //    açılırken randevu kabul edebilirliği belirlemek için yüklenir).
+                var employees = await _employeeRepository.FindWithIncludesAsync(
+                    e => e.Id == request.EmployeeId && !e.IsDeleted,
+                    new[] { nameof(Employee.WorkingHours) },
+                    cancellationToken);
 
-                // 2. Yetki kontrolü: gövde OwnerId'si değil, JWT kimliği esas alınır.
-                if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
-                    return Result<Guid>.Failure(Error.Unauthorized("Bu çalışanı aktif etme yetkiniz yok."));
-
-                // 3. Çalışan kontrolü
-                var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId, cancellationToken);
+                var employee = employees.FirstOrDefault();
                 if (employee is null)
                     return Result<Guid>.Failure(Error.NotFound("Çalışan", request.EmployeeId.ToString()));
 
-                // 4. Çalışan işletmeye ait mi?
-                if (employee.BusinessId != request.BusinessId)
+                // 2. İşletme, çalışanın veritabanındaki kaydı üzerinden bulunur;
+                //    istek gövdesindeki BusinessId veya OwnerId yetki kaynağı değildir.
+                var business = await _businessRepository.GetByIdAsync(employee.BusinessId, cancellationToken);
+                if (business is null)
+                    return Result<Guid>.Failure(Error.NotFound("İşletme", employee.BusinessId.ToString()));
+
+                // 3. Yetki kontrolü: sahiplik JWT kimliği ve veritabanındaki
+                //    işletme sahibi ilişkisi üzerinden doğrulanır.
+                if (!CallerAuthorization.CanActForBusiness(_currentUser, business.OwnerId))
+                    return Result<Guid>.Failure(Error.Unauthorized("Bu çalışanı aktif etme yetkiniz yok."));
+
+                // 4. Gövdede farklı bir işletme belirtilmişse kapsam dışıdır.
+                if (request.BusinessId != Guid.Empty && request.BusinessId != employee.BusinessId)
                     return Result<Guid>.Failure(Error.BusinessRule("Çalışan bu işletmeye ait değil."));
 
-                // 5. İşten ayrılan personel yeniden aktifleştirilemez. Yeniden
-                //    işe alımda yeni personel kaydı oluşturulmalıdır.
+                // 5. İşten ayrılan personel yeniden aktifleştirilemez. Ancak
+                //    işletme sahibinin kendi çalışan kaydı sahipliği kaybetmez
+                //    ve yeniden aktifleştirilebilir.
+                var isOwnerRecord = employee.UserId.HasValue
+                    && employee.UserId.Value == business.OwnerId;
+
                 if (employee.DeactivatedAt.HasValue)
                 {
-                    return Result<Guid>.Failure(new Error(
-                        "EMPLOYEE_REACTIVATION_NOT_ALLOWED",
-                        "İşten ayrılan personel yeniden aktifleştirilemez. Yeni personel kaydı oluşturun.")
+                    if (!isOwnerRecord)
                     {
-                        Key = "EMPLOYEE_REACTIVATION_NOT_ALLOWED"
-                    });
+                        return Result<Guid>.Failure(new Error(
+                            "EMPLOYEE_REACTIVATION_NOT_ALLOWED",
+                            "İşten ayrılan personel yeniden aktifleştirilemez. Yeni personel kaydı oluşturun.")
+                        {
+                            Key = "EMPLOYEE_REACTIVATION_NOT_ALLOWED"
+                        });
+                    }
+
+                    employee.ReactivateOwnerRecord();
+                }
+                else
+                {
+                    employee.Activate();
                 }
 
-                // 6. Aktif et
-                employee.Activate();
-
-                // 7. Kaydet
+                // 6. Kaydet
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return Result<Guid>.Success(employee.Id);

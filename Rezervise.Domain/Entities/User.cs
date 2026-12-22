@@ -264,6 +264,65 @@ namespace Rezervise.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
+        // Güvenlik: şifre sıfırlama kodu telefon doğrulama kodundan ayrı tutulur.
+        // Ham kod asla saklanmaz; yalnızca SHA-256 hash'i tutulur. Kullanıcı
+        // başına tek aktif sıfırlama kodu vardır; yeni kod eskisini geçersiz kılar.
+        public string? PasswordResetCodeHash { get; private set; }
+        public DateTime? PasswordResetCodeExpiresAt { get; private set; }
+        public DateTime? PasswordResetRequestedAt { get; private set; }
+        public int PasswordResetAttemptCount { get; private set; }
+        public DateTime? PasswordResetCodeConsumedAt { get; private set; }
+
+        /// <summary>
+        /// Yeni şifre sıfırlama kodunun hash'ini kaydeder; önceki aktif kodu
+        /// geçersiz kılar ve deneme sayacını sıfırlar.
+        /// </summary>
+        /// <param name="codeHash">Kodun SHA-256 hash'i.</param>
+        /// <param name="expiresAt">Kodun mutlak bitiş zamanı (UTC).</param>
+        /// <param name="requestedAt">Kodun üretildiği zaman (UTC).</param>
+        public void IssuePasswordResetCode(string codeHash, DateTime expiresAt, DateTime requestedAt)
+        {
+            if (string.IsNullOrWhiteSpace(codeHash))
+                throw new DomainException("PasswordReset.CodeHashRequired");
+
+            PasswordResetCodeHash = codeHash;
+            PasswordResetCodeExpiresAt = expiresAt;
+            PasswordResetRequestedAt = requestedAt;
+            PasswordResetAttemptCount = 0;
+            PasswordResetCodeConsumedAt = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Başarısız şifre sıfırlama kodu denemesini sayar.</summary>
+        public void IncrementPasswordResetAttempt()
+        {
+            PasswordResetAttemptCount++;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Kodu kullanılmış olarak işaretler. Hash, tekrar kullanım girişiminin
+        /// "kullanılmış kod" olarak ayırt edilebilmesi için korunur; yeni kod
+        /// üretildiğinde üzerine yazılır.
+        /// </summary>
+        /// <param name="utcNow">Kullanım zamanı (UTC).</param>
+        public void MarkPasswordResetCodeConsumed(DateTime utcNow)
+        {
+            PasswordResetCodeConsumedAt = utcNow;
+            PasswordResetCodeExpiresAt = null;
+            UpdatedAt = utcNow;
+        }
+
+        /// <summary>Aktif şifre sıfırlama kodunu ve durumunu temizler.</summary>
+        public void ClearPasswordResetCode()
+        {
+            PasswordResetCodeHash = null;
+            PasswordResetCodeExpiresAt = null;
+            PasswordResetRequestedAt = null;
+            PasswordResetAttemptCount = 0;
+            PasswordResetCodeConsumedAt = null;
+        }
+
         public void VerifyPhone()
         {
             if (IsPhoneVerified)
@@ -589,6 +648,8 @@ namespace Rezervise.Domain.Entities
             // 4. Oturum yeteneği ve doğrulama token'lari temizlenir.
             RevokeRefreshToken(utcNow);
             ClearEmailVerificationToken();
+            ClearPhoneVerificationCode();
+            ClearPasswordResetCode();
 
             // 5. Davranışsal ve dolaylı tanımlayıcılar silinir.
             IsEmailVerified = false;

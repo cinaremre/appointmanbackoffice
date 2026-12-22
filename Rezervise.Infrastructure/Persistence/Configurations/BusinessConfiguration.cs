@@ -21,6 +21,10 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .IsRequired()
                 .HasMaxLength(100);
 
+            builder.Property(x => x.Slug)
+                .IsRequired()
+                .HasMaxLength(Rezervise.Domain.Common.BusinessSlug.MaxLength);
+
             builder.Property(x => x.Description)
                 .IsRequired(false)
                 .HasMaxLength(500);
@@ -241,6 +245,9 @@ namespace Rezervise.Infrastructure.Persistence.Configurations
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasIndex(x => x.Name);
+            builder.HasIndex(x => x.Slug)
+                .IsUnique()
+                .HasDatabaseName("UX_Businesses_Slug");
             builder.HasIndex(x => x.OwnerId);
             builder.HasIndex(x => x.BusinessType);
             builder.HasIndex(x => new { x.CategoryId, x.IsActive, x.IsVerified });

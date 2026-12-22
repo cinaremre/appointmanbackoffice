@@ -186,6 +186,20 @@
     "RegisterFailed": "Kullanıcı kaydedilirken bir hata oluştu.",
     "LanguageUpdateFailed": "Dil tercihi güncellenirken bir hata oluştu."
   },
+  "PasswordReset": {
+    "PhoneNumberRequired": "Telefon numarası boş olamaz.",
+    "InvalidPhoneNumber": "Geçersiz telefon numarası.",
+    "CodeRequired": "Şifre sıfırlama kodu boş olamaz.",
+    "InvalidCode": "Şifre sıfırlama kodu geçersiz.",
+    "CodeExpired": "Şifre sıfırlama kodunun süresi dolmuş. Lütfen yeni kod isteyin.",
+    "CodeAlreadyUsed": "Şifre sıfırlama kodu daha önce kullanılmış. Lütfen yeni kod isteyin.",
+    "TooManyAttempts": "Çok fazla hatalı deneme yapıldı. Lütfen yeni kod isteyin.",
+    "SmsRateLimited": "Yeni bir şifre sıfırlama kodu istemek için lütfen {0} saniye bekleyin.",
+    "NewPasswordRequired": "Yeni şifre boş olamaz.",
+    "WeakPassword": "Yeni şifre en az bir büyük harf, bir küçük harf, bir rakam ve bir özel karakter içermeli ve 8-128 karakter arasında olmalıdır.",
+    "ForgotFailed": "Şifre sıfırlama kodu gönderilirken bir hata oluştu.",
+    "ResetFailed": "Şifre sıfırlanırken bir hata oluştu."
+  },
   "Concurrency": {
     "SlotTaken": "Bu saat aralığında zaten bir randevu bulunuyor.",
     "RowVersionMismatch": "Kayıt başka bir işlem tarafından değiştirildi. Lütfen tekrar deneyin.",

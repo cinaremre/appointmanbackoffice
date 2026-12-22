@@ -1,4 +1,5 @@
 using Rezervise.Application.Common.DTOs;
+using Rezervise.Application.Common.Models;
 using Rezervise.Application.Common.Results;
 using Rezervise.Domain.Entities;
 using Rezervise.Domain.Interfaces;
@@ -12,15 +13,18 @@ namespace Rezervise.Application.Features.Businesses.Queries.GetBusinessById
         private readonly IRepository<Business> _businessRepository;
         private readonly IRepository<City> _cityRepository;
         private readonly IRepository<District> _districtRepository;
+        private readonly PublicUrlOptions _publicUrl;
 
         public GetBusinessByIdQueryHandler(
             IRepository<Business> businessRepository,
             IRepository<City> cityRepository,
-            IRepository<District> districtRepository)
+            IRepository<District> districtRepository,
+            PublicUrlOptions? publicUrl = null)
         {
             _businessRepository = businessRepository;
             _cityRepository = cityRepository;
             _districtRepository = districtRepository;
+            _publicUrl = publicUrl ?? new PublicUrlOptions();
         }
 
         public async Task<Result<BusinessDetailDto>> Handle(GetBusinessByIdQuery request, CancellationToken cancellationToken)
@@ -44,6 +48,8 @@ namespace Rezervise.Application.Features.Businesses.Queries.GetBusinessById
                 {
                     Id = business.Id,
                     Name = business.Name,
+                    Slug = business.Slug,
+                    PublicUrl = _publicUrl.BuildUrl(business.Slug),
                     Description = business.Description,
                     BusinessType = business.BusinessType,
                     Address = addressDto,

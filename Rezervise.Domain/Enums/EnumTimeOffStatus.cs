@@ -1,20 +1,22 @@
 namespace Rezervise.Domain.Enums
 {
     /// <summary>
-    /// Çalışan izin kaydının yaşam döngüsü durumu.
+    /// Çalışan izin kaydının yaşam döngüsü durumu. API sözleşmesinde sayısal
+    /// değer korunur; yanıtlarda ayrıca <c>statusName</c> alanı Türkçe görünen
+    /// adı taşır.
     /// </summary>
     public enum EnumTimeOffStatus
     {
-        /// <summary>Onay bekliyor.</summary>
+        /// <summary>0 - Onay Bekliyor</summary>
         Pending = 0,
 
-        /// <summary>İşletme yöneticisi tarafından onaylandı.</summary>
+        /// <summary>1 - Onaylandı</summary>
         Approved = 1,
 
-        /// <summary>İptal edildi (çalışan veya yönetici).</summary>
+        /// <summary>2 - İptal Edildi</summary>
         Cancelled = 2,
 
-        /// <summary>Yönetici tarafından reddedildi.</summary>
+        /// <summary>3 - Reddedildi</summary>
         Rejected = 3
     }
 }

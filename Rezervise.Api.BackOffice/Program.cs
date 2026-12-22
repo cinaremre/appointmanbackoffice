@@ -160,7 +160,11 @@ builder.Services.AddCors(options =>
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddSwaggerGen(o => o.OperationFilter<Rezervise.Api.Shared.CapacityOperationFilter>());
+    builder.Services.AddSwaggerGen(o =>
+    {
+        o.OperationFilter<Rezervise.Api.Shared.CapacityOperationFilter>();
+        o.SchemaFilter<Rezervise.Api.Shared.EnumDocumentationSchemaFilter>();
+    });
 }
 
 builder.Services.AddHttpClient<Rezervise.Application.Features.Capacity.IMessageSender, Rezervise.Api.Shared.ChannelSender>(client =>

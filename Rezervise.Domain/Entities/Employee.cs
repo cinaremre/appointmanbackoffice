@@ -252,6 +252,26 @@ namespace Rezervise.Domain.Entities
             AddDomainEvent(new EmployeeDeactivatedEvent(Id, BusinessId, GetFullName(), reason));
         }
 
+        /// <summary>
+        /// İşletme sahibinin kendi çalışan kaydını (işten ayrılmış olsa bile)
+        /// yeniden aktifleştirmesini sağlar. Sahiplik uygulama katmanında
+        /// doğrulanır; bu metot yalnızca sahip kaydı için çağrılmalıdır.
+        /// Çalışma saati tanımlıysa randevu kabul edebilirlik geri açılır.
+        /// </summary>
+        public void ReactivateOwnerRecord()
+        {
+            if (IsActive && !DeactivatedAt.HasValue)
+                return;
+
+            IsActive = true;
+            IsAvailableForBooking = _workingHours.Any(w => !w.IsDeleted);
+            DeactivatedAt = null;
+            DeactivationReason = null;
+            UpdatedAt = DateTime.UtcNow;
+
+            AddDomainEvent(new EmployeeActivatedEvent(Id, BusinessId, GetFullName()));
+        }
+
         public void MakeAvailableForBooking()
         {
             if (!IsActive)

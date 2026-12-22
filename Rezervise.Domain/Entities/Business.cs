@@ -1,3 +1,4 @@
+using Rezervise.Domain.Common;
 using Rezervise.Domain.Enums;
 using Rezervise.Domain.Events.Business;
 using Rezervise.Domain.Exceptions;
@@ -26,6 +27,13 @@ namespace Rezervise.Domain.Entities
         public bool IsFeatured { get; set; }
         public DateTime? FeaturedUntil { get; set; }
         public string Name { get; private set; }
+
+        /// <summary>
+        /// İşletmenin benzersiz web adresi (ör. "deniz-erkek-kuaforu").
+        /// Oluşturulurken otomatik üretilir; isim değişikliğinde değişmez.
+        /// </summary>
+        public string Slug { get; private set; }
+
         public string? Description { get; private set; }
         public EnumBusinessType BusinessType { get; private set; }
         public Address Address { get; private set; }
@@ -117,6 +125,7 @@ namespace Rezervise.Domain.Entities
             : base(id)
         {
             SetName(name);
+            Slug = BusinessSlug.Normalize(name);
             BusinessType = businessType;
             Address = address ?? throw new ArgumentNullException(nameof(address));
             PhoneNumber = phoneNumber ?? throw new ArgumentNullException(nameof(phoneNumber));
@@ -155,6 +164,35 @@ namespace Rezervise.Domain.Entities
                 updatedEvent.AddChange("Name", oldName, name);
                 AddDomainEvent(updatedEvent);
             }
+        }
+
+        /// <summary>
+        /// İşletme oluşturulurken benzersizleştirilmiş slug'ı atar. İsim
+        /// değişikliği (<see cref="SetName"/>) slug'ı değiştirmez; paylaşılmış
+        /// bağlantıların korunması için bu metot yalnızca oluşturma / veri
+        /// taşıma sırasında kullanılır.
+        /// </summary>
+        public void SetSlug(string slug)
+        {
+            if (string.IsNullOrWhiteSpace(slug))
+                throw new DomainException("İşletme web adresi boş olamaz.");
+
+            var normalized = slug.Trim().ToLowerInvariant();
+
+            if (normalized.Length > BusinessSlug.MaxLength)
+                throw new DomainException($"İşletme web adresi en fazla {BusinessSlug.MaxLength} karakter olabilir.");
+
+            foreach (var ch in normalized)
+            {
+                if (!(ch is >= 'a' and <= 'z' || ch is >= '0' and <= '9' || ch == '-'))
+                    throw new DomainException("İşletme web adresi yalnızca küçük harf, rakam ve tire içerebilir.");
+            }
+
+            if (normalized.StartsWith('-') || normalized.EndsWith('-') || normalized.Contains("--"))
+                throw new DomainException("İşletme web adresi geçersiz tire kullanımı içeriyor.");
+
+            Slug = normalized;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void SetDescription(string? description)

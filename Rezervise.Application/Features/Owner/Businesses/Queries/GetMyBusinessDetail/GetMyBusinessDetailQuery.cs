@@ -19,6 +19,12 @@ namespace Rezervise.Application.Features.Owner.Businesses.Queries.GetMyBusinessD
 
         public string Name { get; init; } = string.Empty;
 
+        /// <summary>İşletmenin benzersiz web adresi.</summary>
+        public string Slug { get; init; } = string.Empty;
+
+        /// <summary>Paylaşılabilir tam public adres (slug + yapılandırılmış kök URL).</summary>
+        public string PublicUrl { get; init; } = string.Empty;
+
         public string? Description { get; init; }
 
         /// <summary>Randevular arasında bırakılan tampon süre (dakika).</summary>

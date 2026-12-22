@@ -8,7 +8,13 @@ namespace Rezervise.Application.Features.Users.Commands.RegisterUser
     {
         public string FirstName { get; set; }
         public string LastName { get; set; }
-        // Müşteri (role 0) için opsiyonel; diğer rollerde zorunlu.
+
+        /// <summary>
+        /// Kullanıcı e-posta adresi. Tüm roller için opsiyoneldir: null, boş
+        /// veya gönderilmemiş olabilir. Gönderildiğinde e-posta formatı ve
+        /// benzersizlik kontrolü uygulanır. E-postası olmayan kullanıcılar
+        /// telefon OTP doğrulaması ile giriş yapar.
+        /// </summary>
         public string? Email { get; set; }
         public string PhoneNumber { get; set; }
         public string Password { get; set; }

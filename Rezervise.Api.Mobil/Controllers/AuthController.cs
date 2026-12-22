@@ -1,5 +1,7 @@
 using Rezervise.Application.Common.Results;
+using Rezervise.Application.Features.Users.Commands.ForgotPassword;
 using Rezervise.Application.Features.Users.Commands.Login;
+using Rezervise.Application.Features.Users.Commands.ResetPassword;
 using Rezervise.Application.Features.Users.Commands.RefreshToken;
 using Rezervise.Application.Features.Users.Commands.RegisterUser;
 using Rezervise.Application.Features.Users.Commands.ResendPhoneOtp;
@@ -177,6 +179,46 @@ namespace Rezervise.Api.Controllers
             var result = await _mediator.Send(command);
 
             return MapResendResult(result);
+        }
+
+        /// <summary>
+        /// SMS ile şifre sıfırlama kodu gönderir. Numaranın kayıtlı olup
+        /// olmadığı yanıttan anlaşılmaz; her iki durumda da başarılı döner.
+        /// Gönderim sıklığı sınırı aşılırsa 429 ve kalan saniye döner.
+        /// </summary>
+        /// <param name="command">Telefon numarasını taşıyan komut</param>
+        /// <returns>Kod talebi sonucu</returns>
+        [AllowAnonymous]
+        [HttpPost("forgot-password")]
+        [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status429TooManyRequests)]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command)
+        {
+            var result = await _mediator.Send(command);
+
+            return MapResendResult(result);
+        }
+
+        /// <summary>
+        /// Telefon numarasına gönderilen tek kullanımlık şifre sıfırlama koduyla
+        /// yeni parola belirler. Kod yalnızca şifre sıfırlama amacı için, aynı
+        /// numara için, süresi dolmadan ve bir kez kullanılabilir.
+        /// </summary>
+        /// <param name="command">Telefon numarası, kod ve yeni parola</param>
+        /// <returns>Şifre sıfırlama sonucu</returns>
+        [AllowAnonymous]
+        [HttpPost("reset-password")]
+        [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordCommand command)
+        {
+            var result = await _mediator.Send(command);
+
+            if (result.IsSuccess)
+                return Ok(result);
+
+            return BadRequest(result);
         }
 
         /// <summary>
