@@ -106,7 +106,8 @@ if [ "$BO_API_STATUS" != "running" ] || [ "$FRONT_CODE" != "200" ]; then
 fi
 
 # API'nin gercekten ayaga kalktigini logdan dogrula (API host portu disari acik degil).
-if ! docker compose logs --tail 150 api 2>&1 | grep -qi "Application started"; then
+# grep -q erken cikar ve pipefail altinda docker logs'u SIGPIPE ile hatali gosterir; tam okunur.
+if ! docker compose logs --tail 150 api 2>&1 | grep -i "Application started" > /dev/null; then
   docker compose logs --tail 100 api 2>&1 | tail -100
   fail "Backoffice API startup logu bulunamadi"
 fi
