@@ -60,6 +60,8 @@ services:
       - Email__ResendCooldownMinutes=${EMAIL_RESEND_COOLDOWN_MINUTES:-3}
       # Telefon OTP yeniden gonderim bekleme suresi (saniye): 180 = 3 dakika.
       - Otp__ResendCooldownSeconds=${OTP_RESEND_COOLDOWN_SECONDS:-180}
+      # Sabit OTP yalnizca test ortaminda .env ile tanimlanir (uretimde bos birakilir).
+      - Otp__FixedCode=${OTP_FIXED_CODE:-}
       # FCM push: service account anahtari repoda DEGIL; sunucuda ./secrets altinda
       # tutulur ve salt okunur olarak baglanir. Dosya yoksa log modunda calisir.
       - Push__Enabled=${PUSH_ENABLED:-true}
