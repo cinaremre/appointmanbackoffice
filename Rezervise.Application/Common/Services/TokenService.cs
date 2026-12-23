@@ -36,10 +36,9 @@ namespace Rezervise.Application.Common.Services
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Secret));
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-            var claims = new[]
+            var claims = new List<Claim>
             {
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Email, user.Email),
                 new Claim(JwtRegisteredClaimNames.GivenName, $"{user.FirstName} {user.LastName}"),
                 new Claim("userId", user.Id.ToString()),
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -50,6 +49,10 @@ namespace Rezervise.Application.Common.Services
                     ? User.DefaultLanguageCode
                     : user.LanguageCode)
             };
+
+            // E-postası olmayan kullanıcılarda e-posta claim'i yazılmaz (null claim hata verir).
+            if (!string.IsNullOrWhiteSpace(user.Email))
+                claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email));
 
             var token = new JwtSecurityToken(
                 issuer: settings.Issuer,
