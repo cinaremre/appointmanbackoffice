@@ -2,7 +2,9 @@ using Rezervise.Application.Common.Interfaces;
 using Rezervise.Application.Common.Results;
 using Rezervise.Application.Common.Security;
 using Rezervise.Domain.Entities;
+using Rezervise.Domain.Exceptions;
 using Rezervise.Domain.Interfaces;
+using Rezervise.Domain.ValueObjects;
 using MediatR;
 
 namespace Rezervise.Application.Features.Admin.Auth.Commands.AdminLogin
@@ -22,7 +24,7 @@ namespace Rezervise.Application.Features.Admin.Auth.Commands.AdminLogin
     {
         public string AccessToken { get; set; } = string.Empty;
         public Guid UserId { get; set; }
-        public string Email { get; set; } = string.Empty;
+        public string? Email { get; set; }
         public string Role { get; set; } = string.Empty;
         public DateTime Expiration { get; set; }
     }
@@ -50,6 +52,25 @@ namespace Rezervise.Application.Features.Admin.Auth.Commands.AdminLogin
         private readonly ITokenService _tokenService;
         private readonly IUnitOfWork _unitOfWork;
 
+        private async Task<IReadOnlyList<User>> FindByPhoneAsync(string identifier, CancellationToken cancellationToken)
+        {
+            PhoneNumber phone;
+
+            try
+            {
+                phone = new PhoneNumber(identifier);
+            }
+            catch (DomainException)
+            {
+                // Geçersiz biçim de bilinmeyen hesapla aynı sabit yanıtı alır.
+                return Array.Empty<User>();
+            }
+
+            return await _userRepository.FindAsync(
+                u => u.PhoneNumber == phone && !u.IsDeleted,
+                cancellationToken);
+        }
+
         public AdminLoginCommandHandler(
             IRepository<User> userRepository,
             ITokenService tokenService,
@@ -64,14 +85,18 @@ namespace Rezervise.Application.Features.Admin.Auth.Commands.AdminLogin
         {
             try
             {
-                var email = request.Email?.Trim() ?? string.Empty;
+                var identifier = request.Email?.Trim() ?? string.Empty;
 
-                if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(request.Password))
-                    return Result<AdminLoginResponse>.Failure(Error.Validation("E-posta ve şifre zorunludur."));
+                if (string.IsNullOrWhiteSpace(identifier) || string.IsNullOrWhiteSpace(request.Password))
+                    return Result<AdminLoginResponse>.Failure(Error.Validation("E-posta veya telefon ve şifre zorunludur."));
 
-                var users = await _userRepository.FindAsync(
-                    u => u.Email == email && !u.IsDeleted,
-                    cancellationToken);
+                // Mobil girişle aynı kural: '@' içeriyorsa e-posta, aksi halde telefon.
+                // E-postasız işletme sahipleri de panele telefonla girebilir.
+                var users = identifier.Contains('@')
+                    ? await _userRepository.FindAsync(
+                        u => u.Email == identifier && !u.IsDeleted,
+                        cancellationToken)
+                    : await FindByPhoneAsync(identifier, cancellationToken);
 
                 var user = users.FirstOrDefault();
 

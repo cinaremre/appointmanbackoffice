@@ -46,8 +46,8 @@ export function LoginPage() {
           <form onSubmit={submit} aria-label="giriş formu">
             <Stack spacing={2}>
               <TextField
-                label="E-posta"
-                type="email"
+                label="E-posta veya telefon"
+                type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
