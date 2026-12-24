@@ -155,14 +155,32 @@ builder.Services.AddCors(options =>
     });
 });
 
-// ===== OpenAPI: yalnızca Development ortamında açık (doküman 24) =====
-if (builder.Environment.IsDevelopment())
+// ===== OpenAPI: "Swagger:Enabled" ile açılıp kapanır (varsayılan: Development). =====
+// Dokümantasyon salt okunurdur; API çağrıları X-Api-Key başlığı ister.
+var swaggerEnabled = builder.Configuration.GetValue<bool?>("Swagger:Enabled")
+                     ?? builder.Environment.IsDevelopment();
+
+if (swaggerEnabled)
 {
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(o =>
     {
         o.OperationFilter<Rezervise.Api.Shared.CapacityOperationFilter>();
         o.SchemaFilter<Rezervise.Api.Shared.EnumDocumentationSchemaFilter>();
+        o.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo { Title = "Rezervise BackOffice API", Version = "v1" });
+
+        o.AddSecurityDefinition("ApiKey", new Microsoft.OpenApi.OpenApiSecurityScheme
+        {
+            Description = "BackOffice veya web istemci anahtarı (X-Api-Key başlığı).",
+            Name = "X-Api-Key",
+            In = Microsoft.OpenApi.ParameterLocation.Header,
+            Type = Microsoft.OpenApi.SecuritySchemeType.ApiKey
+        });
+
+        o.AddSecurityRequirement(document => new Microsoft.OpenApi.OpenApiSecurityRequirement
+        {
+            [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("ApiKey", document)] = new List<string>()
+        });
     });
 }
 
@@ -176,13 +194,16 @@ app.UseForwardedHeaders();
 
 app.UseMiddleware<BackOfficeExceptionMiddleware>();
 
-if (app.Environment.IsDevelopment())
+if (swaggerEnabled)
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
 app.UseCors("BackOffice");
+
+// Yalnızca kayıtlı BackOffice ve web istemcileri: geçerli X-Api-Key olmayan istek reddedilir.
+app.UseMiddleware<ApiKeyMiddleware>();
 
 app.UseAuthentication();
 

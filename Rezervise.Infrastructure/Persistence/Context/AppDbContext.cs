@@ -49,6 +49,7 @@ namespace Rezervise.Infrastructure.Persistence.Context
         public DbSet<IdempotencyRecord> IdempotencyRecords { get; set; }
         public DbSet<DeviceToken> DeviceTokens { get; set; }
         public DbSet<PushNotification> PushNotifications { get; set; }
+        public DbSet<ApiClient> ApiClients { get; set; }
 
         // ===== Kasa ve satış (Modül 2) =====
         public DbSet<CashRegister> CashRegisters { get; set; }

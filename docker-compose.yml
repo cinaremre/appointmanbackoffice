@@ -17,6 +17,11 @@ services:
       JwtSettings__Issuer: https://backoffice.rezervise.com
       JwtSettings__Audience: Rezervise-Backoffice
       JwtSettings__RequireHttpsMetadata: "false"
+      # Swagger dokümantasyonu (salt okunur). API çağrıları X-Api-Key ister.
+      Swagger__Enabled: "true"
+    ports:
+      # Apache (apiweb.rezervise.com) yalnizca loopback uzerinden proxy yapar.
+      - "127.0.0.1:8082:8080"
     restart: unless-stopped
     networks:
       - appointman-network
@@ -29,6 +34,9 @@ services:
       # Sunucuda 80 Apache'ye aittir; frontoffice kismi loopback uzerinden
       # yayinlanir ve Apache vhost (backoffice.rezervise.com) buraya proxy yapar.
       - "127.0.0.1:8081:80"
+    environment:
+      # Frontend /api isteklerine bu anahtari sunucu tarafinda ekler (tarayiciya gitmez).
+      BACKOFFICE_API_KEY: ${BACKOFFICE_API_KEY:?BACKOFFICE_API_KEY .env dosyasinda tanimli olmali}
     depends_on:
       - api
     restart: unless-stopped

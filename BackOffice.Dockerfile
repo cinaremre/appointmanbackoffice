@@ -11,7 +11,10 @@ COPY BackOffice/ .
 RUN npm run build
 
 FROM nginx:alpine AS serve
-COPY BackOffice/nginx.conf /etc/nginx/conf.d/default.conf
+# nginx.conf bir template'tir: yalnizca BACKOFFICE_API_KEY degiskeni doldurulur
+# (diger $degiskenler nginx'e aittir ve dokunulmaz).
+COPY BackOffice/nginx.conf /etc/nginx/templates/default.conf.template
+ENV NGINX_ENVSUBST_FILTER=^BACKOFFICE_API_KEY$
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
